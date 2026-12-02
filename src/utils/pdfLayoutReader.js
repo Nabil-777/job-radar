@@ -1,19 +1,24 @@
 const { pathToFileURL } = require('url');
-const pdfjs = require('pdfjs-dist/legacy/build/pdf.mjs');
 
-// Configure worker in Node environment
-if (pdfjs.GlobalWorkerOptions) {
-  try {
-    const workerPath = require.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs');
-    pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(workerPath).href;
-  } catch (e) {
+let cachedPdfjs = null;
+async function getPdfJs() {
+  if (cachedPdfjs) return cachedPdfjs;
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  if (pdfjs.GlobalWorkerOptions) {
     try {
-      const fallbackWorkerPath = require.resolve('pdfjs-dist/build/pdf.worker.mjs');
-      pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(fallbackWorkerPath).href;
-    } catch (_) {
-      // Fallback
+      const workerPath = require.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs');
+      pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(workerPath).href;
+    } catch (e) {
+      try {
+        const fallbackWorkerPath = require.resolve('pdfjs-dist/build/pdf.worker.mjs');
+        pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(fallbackWorkerPath).href;
+      } catch (_) {
+        // Fallback
+      }
     }
   }
+  cachedPdfjs = pdfjs;
+  return pdfjs;
 }
 
 /**
@@ -31,6 +36,7 @@ async function readPdfLayout(buffer) {
     throw err;
   }
 
+  const pdfjs = await getPdfJs();
   const uint8 = new Uint8Array(buffer);
   const loadingTask = pdfjs.getDocument({
     data: uint8,
