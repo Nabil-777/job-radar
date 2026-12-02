@@ -11,7 +11,7 @@
     "id": "feed-remoteok-eng",
     "name": "RemoteOK Engineer RSS",
     "type": "rss",
-    "url": "https://remoteok.com/remote-engineer-jobs.rss",
+    "url": "https://remoteok.com/rss",
     "category": "dev",
     "active": true
   }

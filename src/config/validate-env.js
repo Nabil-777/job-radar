@@ -33,6 +33,9 @@ const envSchema = z.object({
     z.string().default('http://localhost:4000')
   ),
 
+  MWAPI_API_KEY: z.string().optional().default(''),
+  MWAPI_BASE_URL: z.string().optional().default('https://api.mwapi.dev/v1'),
+  MWAPI_MODEL: z.string().optional().default('claude-sonnet-4-6'),
   GEMINI_API_KEY: z.string().optional().default(''),
   GROQ_API_KEY: z.string().optional().default(''),
   OPENAI_API_KEY: z.string().optional().default(''),
@@ -49,6 +52,7 @@ const envSchema = z.object({
  */
 function checkAiProviderWarning(parsedEnv) {
   const hasAiKey = Boolean(
+    (parsedEnv.MWAPI_API_KEY && parsedEnv.MWAPI_API_KEY.trim()) ||
     (parsedEnv.GEMINI_API_KEY && parsedEnv.GEMINI_API_KEY.trim()) ||
     (parsedEnv.GROQ_API_KEY && parsedEnv.GROQ_API_KEY.trim()) ||
     (parsedEnv.OPENAI_API_KEY && parsedEnv.OPENAI_API_KEY.trim()) ||
@@ -56,7 +60,7 @@ function checkAiProviderWarning(parsedEnv) {
   );
 
   if (!hasAiKey) {
-    const warningMsg = 'No AI API keys configured (GEMINI_API_KEY, GROQ_API_KEY, OPENAI_API_KEY, OLLAMA_URL). AI pitch & tailored CV generation will use deterministic template fallback.';
+    const warningMsg = 'No AI API keys configured (MWAPI_API_KEY, GEMINI_API_KEY, GROQ_API_KEY, OPENAI_API_KEY, OLLAMA_URL). AI pitch & tailored CV generation will use deterministic template fallback.';
     if (parsedEnv.NODE_ENV !== 'test') {
       logger.warn(warningMsg);
     }

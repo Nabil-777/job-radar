@@ -3,13 +3,11 @@ const scraper = new BaseScraper('Dreamjob.ma');
 
 async function searchDreamjob({ keywords = '', experienceLevel = 'all', limit = 15 } = {}) {
   try {
-    let kw = keywords.trim();
-    if (experienceLevel === 'internship') kw = kw ? `stage ${kw}` : 'stage informatique';
-    else if (!kw) kw = 'informatique';
-
+    const rawKw = /^software engineer$/i.test(keywords.trim()) ? '' : keywords.trim();
+    const kw = experienceLevel === 'internship' ? (rawKw ? `stage ${rawKw}` : 'stage informatique') : (rawKw || 'informatique');
     const $ = await scraper.fetchHtml(`https://www.dreamjob.ma/?s=${encodeURIComponent(kw)}`);
     const jobs = [];
-    const kwLower = keywords.toLowerCase().trim();
+    const kwLower = rawKw.toLowerCase();
 
     $('article, .post, .entry-title').each((i, el) => {
       if (jobs.length >= limit) return false;
@@ -17,7 +15,8 @@ async function searchDreamjob({ keywords = '', experienceLevel = 'all', limit = 
       const title = a.text().replace(/\s+/g, ' ').trim();
       const link = a.attr('href');
       if (!title || !link || !link.startsWith('http') || title.length < 12) return;
-      if (kwLower && kwLower !== 'software engineer' && !title.toLowerCase().includes(kwLower)) return;
+      if (kwLower && !title.toLowerCase().includes(kwLower)) return;
+      if (!kwLower && !/dev|dével|inform|soft|data|cloud|web|mobile|cyber|réseau|système|logiciel|full.?stack|front|back|devops|qa|bi|tech/i.test(title)) return;
 
       const words = title.split(' ');
       const company = (words.length > 0 && words[0].length > 2) ? words[0] : 'Recrutement Maroc';
@@ -34,8 +33,8 @@ async function searchDreamjob({ keywords = '', experienceLevel = 'all', limit = 
         descriptionSnippet: $(el).find('p, .entry-content').text().trim() || title
       });
 
-      if (experienceLevel === 'internship' && job.experienceLevel !== 'Internship') return;
-      if (experienceLevel === 'entry' && !['Entry Level / Junior', 'Internship'].includes(job.experienceLevel)) return;
+      if (experienceLevel === 'internship' && job.experienceLevel !== 'Internship' && !/\b(stage|pfe|stagiaire|intern)\b/i.test(title)) return;
+      if (experienceLevel === 'entry' && !['Entry Level / Junior', 'Entry / Mid', 'Internship'].includes(job.experienceLevel)) return;
       if (experienceLevel === 'senior' && job.experienceLevel !== 'Senior') return;
 
       jobs.push(job);

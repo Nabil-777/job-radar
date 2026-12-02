@@ -67,6 +67,11 @@ test('parses European date formats (DD/MM/YYYY)', () => {
   assert.equal(parsed.getUTCFullYear(), 2022);
   assert.equal(parsed.getUTCMonth(), 9); // October = 9
   assert.equal(parsed.getUTCDate(), 20);
+
+  const now = Date.parse('2026-11-23T00:00:00Z');
+  const rekrute = parsePostedDate('Publication : du   19/11/2026\n   au   19/01/2027 | Postes proposés: 2', now);
+  assert.ok(rekrute instanceof Date);
+  assert.equal(rekrute.toISOString(), '2026-11-19T00:00:00.000Z');
 });
 
 test('formatPostedDateLabel provides human friendly labels', () => {

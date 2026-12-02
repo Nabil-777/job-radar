@@ -1,6 +1,14 @@
 <script lang="ts">
 	import type { Job } from '#lib/types.js';
-	import { generatePitch } from '#lib/api.js';
+	import {
+		generatePitchKit,
+		researchJob,
+		ApiAuthError,
+		type PitchKitResponse,
+		type PitchTone,
+		type JobResearchResponse,
+		type CompanyEmailHit
+	} from '#lib/api.js';
 	import { toast } from 'svelte-sonner';
 	import {
 		X,
@@ -12,10 +20,18 @@
 		FileText,
 		Building,
 		MapPin,
-		Calendar,
+		RefreshCw,
+		Lock,
 		Mail,
-		MessageSquare,
-		Send
+		Globe,
+		Briefcase,
+		Search,
+		Send,
+		ShieldCheck,
+		Cpu,
+		Lightbulb,
+		ChevronDown,
+		ChevronUp
 	} from 'lucide-svelte';
 
 	interface Props {
@@ -24,54 +40,276 @@
 		onSave: (job: Job) => void;
 		onOpenCvStudio: (job: Job) => void;
 		isSaved?: boolean;
+		isAuthenticated?: boolean;
+		onRequireAuth?: (reason: string, mode?: 'login' | 'register') => void;
 	}
 
-	let { job, onClose, onSave, onOpenCvStudio, isSaved = false }: Props = $props();
+	let {
+		job,
+		onClose,
+		onSave,
+		onOpenCvStudio,
+		isSaved = false,
+		isAuthenticated = false,
+		onRequireAuth
+	}: Props = $props();
 
-	type PitchTab = 'cover-letter-fr' | 'cover-letter-en' | 'linkedin' | 'email';
-	let activePitchTab = $state<PitchTab>('cover-letter-fr');
+	type PitchTab = 'email' | 'cover-letter-fr' | 'cover-letter-en' | 'linkedin';
+	let activePitchTab = $state<PitchTab>('email');
+	let pitchLang = $state<'fr' | 'en'>('fr');
+	let pitchTone = $state<PitchTone>('natural');
+	let addressGaps = $state<boolean>(true);
+	let customPitchNote = $state<string>('');
+	let userEditedPitch = $state<boolean>(false);
+	let pitchSyncedWithResearch = $state<boolean>(false);
 	let pitchContent = $state<string>('');
+	let pitchProvider = $state<string>('');
+	let latestKit = $state<PitchKitResponse | null>(null);
 	let isGeneratingPitch = $state<boolean>(false);
 	let isCopied = $state<boolean>(false);
+	let copiedSubject = $state<boolean>(false);
+	let copiedEmail = $state<string>('');
+	let kitCache = new Map<string, PitchKitResponse>();
+	let pitchSeq = 0;
 
-	async function loadPitch(tab: PitchTab) {
-		if (!job) return;
-		activePitchTab = tab;
-		isGeneratingPitch = true;
-		pitchContent = '';
+	// Deep Job & Company Research State
+	let research = $state<JobResearchResponse | null>(null);
+	let isResearching = $state<boolean>(false);
+	let selectedEmail = $state<string>('');
+	let showFullDesc = $state<boolean>(false);
+	let researchCache = new Map<string, JobResearchResponse>();
+	let researchSeq = 0;
+
+	const effectiveMatchScore = $derived(
+		research?.matchAnalysis?.matchScore ?? job?.matchScore
+	);
+	const effectiveMatchedSkills = $derived(
+		research?.matchAnalysis?.matchedSkills ?? job?.matchedSkills ?? []
+	);
+	const effectiveMissingSkills = $derived(
+		research?.matchAnalysis?.missingSkills ?? job?.missingSkills ?? []
+	);
+	const matchedLowerSet = $derived(
+		new Set(effectiveMatchedSkills.map((s) => s.toLowerCase()))
+	);
+	const effectiveDescription = $derived(
+		research?.fullDescription || job?.description || ''
+	);
+	const allCompanyEmails = $derived<CompanyEmailHit[]>([
+		...(research?.emails?.verified || []),
+		...(research?.emails?.suggestedPatterns || [])
+	]);
+
+	const liveEmailSubject = $derived.by(() => {
+		if (activePitchTab !== 'email') return '';
+		const m = pitchContent.match(/^(?:Objet|Subject)\s*:\s*(.+)$/im);
+		return m?.[1]?.trim() || latestKit?.coldEmailMeta?.subject || '';
+	});
+
+	const liveEmailWordCount = $derived.by(() => {
+		if (activePitchTab !== 'email' || !pitchContent) return 0;
+		const bodyOnly = pitchContent.replace(/^(?:Objet|Subject)\s*:\s*.+\r?\n*/im, '').trim();
+		return bodyOnly ? bodyOnly.split(/\s+/).filter(Boolean).length : 0;
+	});
+
+	const liveEmailReadSec = $derived(
+		liveEmailWordCount ? Math.max(10, Math.round((liveEmailWordCount / 220) * 60)) : 0
+	);
+
+	const bridgedSkillsList = $derived(latestKit?.bridgedSkills ?? []);
+
+	const quickNoteChips = $derived(
+		pitchLang === 'fr'
+			? [
+				'Disponible immédiatement',
+				'Stage PFE 6 mois',
+				'Montée rapide sur nouvelle stack',
+				'Ouvert remote / hybride'
+			]
+			: [
+				'Available immediately',
+				'Fast ramp-up on new stack',
+				'Remote EMEA ready',
+				'Trilingual EN / FR / AR'
+			]
+	);
+
+	function detectJobLang(j: Job): 'fr' | 'en' {
+		const text = `${j.title || ''} ${j.description || ''} ${j.company || ''} ${j.location || ''}`;
+		const frHits = (text.match(/\b(stage|pfe|ingénieur|ingenieur|développeur|developpeur|société|maroc|poste|mission|profil|recrute|expérience)\b/gi) || []).length;
+		return frHits >= 1 ? 'fr' : 'en';
+	}
+
+	function extractForTab(kit: PitchKitResponse, tab: PitchTab): string {
+		if (tab === 'linkedin') return kit.linkedinNote || kit.coverLetter || '';
+		if (tab === 'email') return kit.coldEmail || kit.coverLetter || '';
+		return kit.coverLetter || '';
+	}
+
+	async function runDeepResearch(targetJob: Job, forceRefresh = false) {
+		const key = targetJob.id || targetJob.url;
+		if (!forceRefresh && researchCache.has(key)) {
+			const cached = researchCache.get(key)!;
+			research = cached;
+			selectedEmail = cached.emails?.bestEmail || '';
+			if (isAuthenticated && !userEditedPitch && !pitchSyncedWithResearch) {
+				loadPitch(activePitchTab, pitchLang, true, cached);
+			}
+			return;
+		}
+
+		const seq = ++researchSeq;
+		isResearching = true;
+		if (forceRefresh) research = null;
 
 		try {
-			let format: 'cover-letter' | 'linkedin' | 'email' = 'cover-letter';
-			let lang: 'fr' | 'en' = 'en';
-
-			if (tab === 'cover-letter-fr') {
-				format = 'cover-letter';
-				lang = 'fr';
-			} else if (tab === 'cover-letter-en') {
-				format = 'cover-letter';
-				lang = 'en';
-			} else if (tab === 'linkedin') {
-				format = 'linkedin';
-				lang = 'fr';
-			} else if (tab === 'email') {
-				format = 'email';
-				lang = 'fr';
+			const res = await researchJob(targetJob, forceRefresh);
+			if (seq !== researchSeq) return;
+			researchCache.set(key, res);
+			research = res;
+			selectedEmail = res.emails?.bestEmail || '';
+			// Automatically upgrade the Cold Email / Pitch with deep-scraped tech stack & company context
+			const hasRicherIntel = Boolean(
+				res.scrapedFullPage ||
+				res.company?.summary ||
+				(res.techStack?.mustHave?.length || 0) > 0 ||
+				(res.matchAnalysis?.missingSkills?.length || 0) > 0
+			);
+			if (isAuthenticated && hasRicherIntel && !userEditedPitch) {
+				loadPitch(activePitchTab, pitchLang, true, res);
 			}
-
-			const result = await generatePitch(job.id, format, lang);
-			pitchContent = result;
 		} catch (err) {
-			console.error(err);
-			toast.error('Failed to generate pitch. Using deterministic draft.');
+			if (seq !== researchSeq) return;
+			console.error('Deep research failed:', err);
 		} finally {
-			isGeneratingPitch = false;
+			if (seq === researchSeq) isResearching = false;
 		}
 	}
 
-	// Load default pitch when drawer opens
+	async function loadPitch(
+		tab: PitchTab,
+		forcedLang?: 'fr' | 'en',
+		forceRegen = false,
+		overrideResearch?: JobResearchResponse | null
+	) {
+		if (!job) return;
+		if (!isAuthenticated) {
+			onRequireAuth?.('Sign in to generate Pro Cold Emails, Cover Letters, and LinkedIn DMs tailored to your CV.');
+			return;
+		}
+		activePitchTab = tab;
+
+		let lang: 'fr' | 'en' = forcedLang || pitchLang;
+		if (tab === 'cover-letter-fr') {
+			lang = 'fr';
+			pitchLang = 'fr';
+		} else if (tab === 'cover-letter-en') {
+			lang = 'en';
+			pitchLang = 'en';
+		}
+
+		const activeResearch = overrideResearch ?? research;
+		const noteKey = customPitchNote.trim();
+		const cacheKey = `${job.id}:${lang}:${pitchTone}:${addressGaps ? 'g1' : 'g0'}:${activeResearch ? 'deep' : 'base'}:${noteKey}`;
+		if (!forceRegen && kitCache.has(cacheKey)) {
+			const cached = kitCache.get(cacheKey)!;
+			latestKit = cached;
+			pitchContent = extractForTab(cached, tab);
+			pitchProvider = cached.provider || '';
+			userEditedPitch = false;
+			pitchSyncedWithResearch = Boolean(activeResearch);
+			return;
+		}
+
+		const seq = ++pitchSeq;
+		isGeneratingPitch = true;
+		if (forceRegen || !pitchContent) pitchContent = '';
+
+		try {
+			const enrichedForPitch = activeResearch
+				? {
+					...job,
+					company: activeResearch.company?.name && !activeResearch.company.isConfidential ? activeResearch.company.name : job.company,
+					description: activeResearch.fullDescription || job.description,
+					tags: [...new Set([...(job.tags || []), ...(activeResearch.techStack?.allDetected || [])])]
+				}
+				: job;
+			const kit = await generatePitchKit(job.id, lang, pitchTone, enrichedForPitch, {
+				customNotes: noteKey || undefined,
+				addressGaps,
+				companySummary: activeResearch?.company?.summary || undefined,
+				mustHaveSkills: activeResearch?.techStack?.mustHave || undefined,
+				applicationTip: activeResearch?.applicationTip || undefined
+			});
+			if (seq !== pitchSeq) return;
+			kitCache.set(cacheKey, kit);
+			latestKit = kit;
+			pitchContent = extractForTab(kit, tab);
+			pitchProvider = kit.provider || '';
+			userEditedPitch = false;
+			pitchSyncedWithResearch = Boolean(activeResearch);
+		} catch (err) {
+			if (err instanceof ApiAuthError) {
+				onRequireAuth?.('Your session expired. Sign in again to generate AI outreach.');
+				return;
+			}
+			console.error(err);
+			toast.error('Failed to generate pitch.');
+		} finally {
+			if (seq === pitchSeq) isGeneratingPitch = false;
+		}
+	}
+
+	function applyQuickChip(chip: string) {
+		const trimmed = customPitchNote.trim();
+		if (trimmed.toLowerCase().includes(chip.toLowerCase())) {
+			return;
+		}
+		customPitchNote = trimmed ? `${trimmed}. ${chip}` : chip;
+		loadPitch(activePitchTab, pitchLang, true);
+	}
+
+	// Trigger deep job + company research whenever a new job opens
+	let lastResearchedJobId = '';
 	$effect(() => {
 		if (job) {
-			loadPitch('cover-letter-fr');
+			const key = job.id || job.url;
+			if (key !== lastResearchedJobId) {
+				lastResearchedJobId = key;
+				research = null;
+				selectedEmail = '';
+				showFullDesc = false;
+				pitchSyncedWithResearch = false;
+				userEditedPitch = false;
+				customPitchNote = '';
+				runDeepResearch(job, false);
+			}
+		} else {
+			lastResearchedJobId = '';
+			research = null;
+		}
+	});
+
+	// Load default Pro Cold Email matching the job's language when drawer opens & user is signed in
+	let lastOpenedKey = '';
+	$effect(() => {
+		if (!isAuthenticated) {
+			kitCache.clear();
+			latestKit = null;
+			pitchContent = '';
+			pitchProvider = '';
+			lastOpenedKey = '';
+			return;
+		}
+		if (job) {
+			const key = `${job.id}:authed`;
+			if (key !== lastOpenedKey) {
+				lastOpenedKey = key;
+				const lang = detectJobLang(job);
+				pitchLang = lang;
+				activePitchTab = 'email';
+				loadPitch('email', lang);
+			}
 		}
 	});
 
@@ -82,6 +320,61 @@
 		toast.success('Copied to clipboard');
 		setTimeout(() => (isCopied = false), 2000);
 	}
+
+	function copyEmailSubject() {
+		if (!liveEmailSubject) return;
+		navigator.clipboard.writeText(liveEmailSubject);
+		copiedSubject = true;
+		toast.success('Subject copied');
+		setTimeout(() => (copiedSubject = false), 2000);
+	}
+
+	function copyEmailAddress(email: string) {
+		navigator.clipboard.writeText(email);
+		copiedEmail = email;
+		toast.success(`Copied ${email}`);
+		setTimeout(() => {
+			if (copiedEmail === email) copiedEmail = '';
+		}, 2000);
+	}
+
+	function buildMailtoHref(toEmail: string): string {
+		const rawEmailText = (activePitchTab === 'email' && pitchContent)
+			? pitchContent
+			: (latestKit?.coldEmail || pitchContent || '');
+
+		let subject = `Candidature ${job?.title || 'Software Engineer'}`;
+		let body = rawEmailText;
+
+		const subjMatch = rawEmailText.match(/^(?:Objet|Subject)\s*:\s*(.+)$/im);
+		if (subjMatch && subjMatch[1]) {
+			subject = subjMatch[1].trim();
+			body = rawEmailText.replace(/^(?:Objet|Subject)\s*:\s*.+\r?\n*/im, '').trim();
+		} else if (pitchLang === 'en') {
+			subject = `Application - ${job?.title || 'Software Engineer'}`;
+		}
+
+		const params = new URLSearchParams();
+		params.set('subject', subject);
+		if (body) params.set('body', body);
+		return `mailto:${encodeURIComponent(toEmail)}?${params.toString().replace(/\+/g, '%20')}`;
+	}
+
+	function openStudioWithEnrichedJob() {
+		if (!job) return;
+		const enriched: Job = research
+			? {
+				...job,
+				company: research.company?.name && !research.company.isConfidential ? research.company.name : job.company,
+				description: research.fullDescription || job.description,
+				tags: [...new Set([...(job.tags || []), ...(research.techStack?.allDetected || [])])],
+				matchScore: research.matchAnalysis?.matchScore ?? job.matchScore,
+				matchedSkills: research.matchAnalysis?.matchedSkills ?? job.matchedSkills,
+				missingSkills: research.matchAnalysis?.missingSkills ?? job.missingSkills
+			}
+			: job;
+		onOpenCvStudio(enriched);
+	}
 </script>
 
 {#if job}
@@ -89,30 +382,46 @@
 	<div
 		role="button"
 		tabindex="0"
+		aria-label="Close job details"
 		onclick={onClose}
 		onkeydown={(e) => { if (e.key === 'Escape') onClose(); }}
-		class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm transition-opacity"
+		class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm transition-opacity"
 	></div>
 
-	<!-- Slide-Over Drawer -->
-	<div class="fixed inset-y-0 right-0 z-50 w-full max-w-2xl bg-surface-1 border-l border-border shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-right duration-200">
+	<!-- Slide-Over Drawer (Obsidian Precision v3) -->
+	<div class="fixed inset-y-0 right-0 z-50 w-full max-w-[680px] bg-sidebar border-l border-border-strong shadow-[-16px_0_48px_rgba(0,0,0,0.72)] flex flex-col overflow-hidden animate-in slide-in-from-right duration-200">
 		<!-- Header -->
-		<div class="p-5 border-b border-border flex items-start justify-between gap-4 bg-surface-1">
+		<div class="px-6 py-4.5 border-b border-border flex items-start justify-between gap-4 bg-surface-1">
 			<div class="flex-1 min-w-0">
-				<div class="flex items-center gap-2 mb-1.5 flex-wrap">
-					{#if job.matchScore !== undefined}
-						<span class="rounded-[4px] bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-xs font-mono font-semibold text-emerald-400 num">
-							{job.matchScore}% ATS Score
+				<div class="flex items-center gap-1.5 mb-2 flex-wrap">
+					{#if effectiveMatchScore !== undefined}
+						<span class="rounded-[5px] bg-emerald-500/14 border border-emerald-500/35 px-2 py-0.5 text-[11px] font-mono font-semibold text-emerald-400 num">
+							{effectiveMatchScore}% MATCH
+						</span>
+					{/if}
+					{#if job.vibeBadge}
+						<span class="rounded-[5px] bg-teal-500/15 border border-teal-400/35 px-2 py-0.5 text-[11px] font-mono font-medium text-teal-300">
+							{job.vibeBadge.replace(/^[^\w\s]+\s*/, '')}
+						</span>
+					{/if}
+					{#if job.moroccoBadge}
+						<span class="rounded-[5px] bg-emerald-500/12 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-mono text-emerald-300">
+							{job.moroccoBadge}
 						</span>
 					{/if}
 					{#if job.isFresh}
-						<span class="rounded-[4px] bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 text-[11px] font-mono text-emerald-400">
+						<span class="rounded-[5px] bg-emerald-500/10 border border-emerald-500/25 px-1.5 py-0.5 text-[11px] font-mono text-emerald-400">
 							{job.postedAtLabel || 'Fresh'}
 						</span>
 					{/if}
-					{#if job.contract}
-						<span class="rounded-[4px] bg-surface-2 border border-border px-1.5 py-0.5 text-[11px] font-mono uppercase text-text-2">
+					{#if job.contract && !job.vibeBadge}
+						<span class="rounded-[5px] bg-surface-2 border border-border px-1.5 py-0.5 text-[11px] font-mono uppercase text-text-2">
 							{job.contract}
+						</span>
+					{/if}
+					{#if research?.scrapedFullPage}
+						<span class="rounded-[5px] bg-brand-500/14 border border-brand-500/35 px-1.5 py-0.5 text-[10.5px] font-mono text-brand-300">
+							Deep Scraped
 						</span>
 					{/if}
 				</div>
@@ -121,16 +430,20 @@
 					{job.title}
 				</h2>
 
-				<div class="flex items-center gap-3 text-xs text-text-2 mt-1">
+				<div class="flex items-center gap-3 text-xs text-text-2 mt-1 flex-wrap">
 					<span class="font-medium text-text-1 inline-flex items-center gap-1">
 						<Building class="h-3.5 w-3.5 text-text-3" />
-						{job.company}
+						{research?.company?.name && !research.company.isConfidential ? research.company.name : job.company}
 					</span>
 					<span>•</span>
 					<span class="inline-flex items-center gap-1">
 						<MapPin class="h-3.5 w-3.5 text-text-3" />
 						{job.location}
 					</span>
+					{#if research?.salary}
+						<span>•</span>
+						<span class="font-mono text-emerald-400">{research.salary}</span>
+					{/if}
 				</div>
 			</div>
 
@@ -138,7 +451,8 @@
 				<button
 					type="button"
 					onclick={onClose}
-					class="h-8 w-8 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1 inline-flex items-center justify-center transition-colors"
+					aria-label="Close drawer"
+					class="h-8 w-8 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1 inline-flex items-center justify-center transition-colors cursor-pointer"
 				>
 					<X class="h-4 w-4" />
 				</button>
@@ -147,11 +461,11 @@
 
 		<!-- Action Strip -->
 		<div class="px-5 py-3 border-b border-border bg-surface-2/50 flex items-center justify-between gap-3 flex-wrap">
-			<div class="flex items-center gap-2">
+			<div class="flex items-center gap-2 flex-wrap">
 				<button
 					type="button"
 					onclick={() => onSave(job)}
-					class={`h-8 px-3 rounded-[6px] border text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
+					class={`h-8 px-3 rounded-[6px] border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
 						isSaved
 							? 'bg-brand-500/10 border-brand-500/30 text-brand-400'
 							: 'bg-surface-1 border-border text-text-1 hover:bg-surface-2'
@@ -163,8 +477,8 @@
 
 				<button
 					type="button"
-					onclick={() => onOpenCvStudio(job)}
-					class="h-8 px-3 rounded-[6px] bg-brand-500 text-white hover:bg-brand-600 text-xs font-medium inline-flex items-center gap-1.5 transition-colors shadow-sm"
+					onclick={openStudioWithEnrichedJob}
+					class="h-8 px-3 rounded-[6px] bg-brand-500 text-white hover:bg-brand-600 text-xs font-medium inline-flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"
 				>
 					<FileText class="h-3.5 w-3.5" />
 					<span>Tailored CV Studio & PDF</span>
@@ -185,140 +499,598 @@
 		</div>
 
 		<!-- Body Content -->
-		<div class="flex-1 overflow-y-auto p-5 space-y-6">
-			<!-- Skills Match Breakdown -->
-			<div class="rounded-[8px] border border-border bg-surface-2/30 p-4 space-y-3">
-				<h4 class="text-xs font-semibold uppercase tracking-wider text-text-2">
-					Stack & Match Breakdown
-				</h4>
-				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-					<div>
-						<span class="text-[11px] font-mono text-emerald-400 block mb-1.5">✓ Matched Stack</span>
-						<div class="flex items-center gap-1.5 flex-wrap">
-							{#each (job.matchedSkills || []) as skill}
-								<span class="rounded-[4px] bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[11px] font-mono text-emerald-300">
-									{skill}
-								</span>
-							{:else}
-								<span class="text-text-3 text-[11px]">Upload CV to score stack</span>
-							{/each}
+		<div class="flex-1 overflow-y-auto p-5 space-y-5">
+			<!-- Deep Scan: Exact Tech & Frameworks + What They're Looking For -->
+			<div class="rounded-[8px] border border-border bg-surface-2/30 p-4 space-y-3.5">
+				<div class="flex items-center justify-between gap-2">
+					<div class="flex items-center gap-2">
+						<Cpu class="h-4 w-4 text-brand-400" />
+						<h4 class="text-xs font-semibold uppercase tracking-wider text-text-1">
+							Exact Tech Stack & Requirements
+						</h4>
+					</div>
+					<button
+						type="button"
+						disabled={isResearching}
+						onclick={() => job && runDeepResearch(job, true)}
+						class="h-6 px-2 rounded-[4px] border border-border bg-surface-1 hover:bg-surface-2 text-[10px] font-mono text-text-2 inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+						title="Re-scrape job posting and re-research company emails"
+					>
+						<RefreshCw class="h-2.5 w-2.5 {isResearching ? 'animate-spin' : ''}" />
+						<span>{isResearching ? 'Scanning...' : 'Re-scan'}</span>
+					</button>
+				</div>
+
+				{#if isResearching && !research}
+					<div class="flex items-center gap-2 py-3 text-xs font-mono text-text-3">
+						<Sparkles class="h-3.5 w-3.5 animate-spin text-brand-400" />
+						<span>Deep-scraping job posting for frameworks, requirements & company emails...</span>
+					</div>
+				{:else}
+					<!-- Exact Must-Have Frameworks & Tech -->
+					{#if research && (research.techStack.mustHave.length > 0 || research.techStack.niceToHave.length > 0)}
+						<div class="space-y-2.5">
+							{#if research.techStack.mustHave.length > 0}
+								<div>
+									<span class="text-[11px] font-mono text-text-3 block mb-1.5">
+										Required Technologies & Frameworks ({research.techStack.mustHave.length})
+									</span>
+									<div class="flex items-center gap-1.5 flex-wrap">
+										{#each research.techStack.mustHave as tech}
+											{@const isMatch = matchedLowerSet.has(tech.toLowerCase())}
+											<span
+												class={`rounded-[4px] border px-2 py-0.5 text-[11px] font-mono inline-flex items-center gap-1 ${
+													isMatch
+														? 'bg-emerald-500/12 border-emerald-500/30 text-emerald-300'
+														: 'bg-amber-500/10 border-amber-500/25 text-amber-300'
+												}`}
+												title={isMatch ? 'Matched in your CV' : 'Requested by job posting'}
+											>
+												<span>{isMatch ? '✓' : '•'}</span>
+												<span>{tech}</span>
+											</span>
+										{/each}
+									</div>
+								</div>
+							{/if}
+
+							{#if research.techStack.niceToHave.length > 0}
+								<div>
+									<span class="text-[11px] font-mono text-text-3 block mb-1.5">Bonus / Nice-to-Have</span>
+									<div class="flex items-center gap-1.5 flex-wrap">
+										{#each research.techStack.niceToHave as tech}
+											<span class="rounded-[4px] bg-surface-1 border border-border px-2 py-0.5 text-[11px] font-mono text-text-2">
+												{tech}
+											</span>
+										{/each}
+									</div>
+								</div>
+							{/if}
 						</div>
+					{:else}
+						<!-- Fallback Stack Breakdown -->
+						<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+							<div>
+								<span class="text-[11px] font-mono text-emerald-400 block mb-1.5">✓ Matched Stack</span>
+								<div class="flex items-center gap-1.5 flex-wrap">
+									{#each effectiveMatchedSkills as skill}
+										<span class="rounded-[4px] bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[11px] font-mono text-emerald-300">
+											{skill}
+										</span>
+									{:else}
+										<span class="text-text-3 text-[11px]">No explicit stack detected in ad</span>
+									{/each}
+								</div>
+							</div>
+
+							<div>
+								<span class="text-[11px] font-mono text-amber-400 block mb-1.5">⚠ Skills to Highlight</span>
+								<div class="flex items-center gap-1.5 flex-wrap">
+									{#each effectiveMissingSkills as skill}
+										<span class="rounded-[4px] bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 text-[11px] font-mono text-amber-300">
+											{skill}
+										</span>
+									{:else}
+										<span class="text-text-3 text-[11px]">Full stack coverage</span>
+									{/each}
+								</div>
+							</div>
+						</div>
+					{/if}
+
+					<!-- Responsibilities & Profile Requirements -->
+					{#if research && (research.responsibilities.length > 0 || research.requirements.length > 0)}
+						<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-border/60 text-xs">
+							{#if research.responsibilities.length > 0}
+								<div class="space-y-1.5">
+									<span class="text-[10px] font-mono uppercase tracking-wider text-text-3 block">Key Missions</span>
+									<ul class="space-y-1 text-[11px] text-text-2 list-disc pl-4 leading-relaxed">
+										{#each research.responsibilities as r}
+											<li>{r}</li>
+										{/each}
+									</ul>
+								</div>
+							{/if}
+							{#if research.requirements.length > 0}
+								<div class="space-y-1.5">
+									<span class="text-[10px] font-mono uppercase tracking-wider text-text-3 block">Profile Sought</span>
+									<ul class="space-y-1 text-[11px] text-text-2 list-disc pl-4 leading-relaxed">
+										{#each research.requirements as req}
+											<li>{req}</li>
+										{/each}
+									</ul>
+								</div>
+							{/if}
+						</div>
+					{/if}
+
+					{#if research?.applicationTip}
+						<div class="rounded-[6px] border border-brand-500/20 bg-brand-500/8 px-3 py-2 text-[11px] text-brand-200 flex items-start gap-2">
+							<Lightbulb class="h-3.5 w-3.5 text-brand-400 shrink-0 mt-0.5" />
+							<span><strong class="text-brand-300">Pitch Angle:</strong> {research.applicationTip}</span>
+						</div>
+					{/if}
+				{/if}
+			</div>
+
+			<!-- Company Research & Direct Email Apply Card -->
+			<div class="rounded-[8px] border border-border bg-surface-1 p-4 space-y-3.5">
+				<div class="flex items-center justify-between gap-2 flex-wrap">
+					<div class="flex items-center gap-2">
+						<Mail class="h-4 w-4 text-emerald-400" />
+						<h4 class="text-xs font-semibold uppercase tracking-wider text-text-1">
+							Company Research & Apply by Email
+						</h4>
+					</div>
+					{#if research?.company?.mxVerified}
+						<span class="inline-flex items-center gap-1 rounded bg-emerald-500/10 border border-emerald-500/25 px-2 py-0.5 text-[10px] font-mono text-emerald-400">
+							<ShieldCheck class="h-3 w-3" />
+							<span>MX Live{research.company.mailProvider ? ` · ${research.company.mailProvider}` : ''}</span>
+						</span>
+					{/if}
+				</div>
+
+				{#if isResearching && !research}
+					<div class="text-xs font-mono text-text-3 py-2">
+						Researching company domain, verifying DNS MX records & scanning contact/careers pages...
+					</div>
+				{:else if research?.company?.isConfidential}
+					<div class="rounded-[6px] border border-border bg-surface-2/40 p-3 text-xs text-text-2 space-y-1">
+						<p class="font-medium text-text-1">Confidential Employer Listing</p>
+						<p class="text-[11px] text-text-3">
+							This job board hides the employer name ("{job.company}"). Use the <strong>Apply on Portal</strong> link above — we won't invent fake company emails.
+						</p>
+					</div>
+				{:else if research}
+					{#if research.company.summary}
+						<p class="text-xs text-text-2 leading-relaxed">{research.company.summary}</p>
+					{/if}
+
+					<!-- Company Links Bar -->
+					<div class="flex items-center gap-2 flex-wrap">
+						{#if research.company.website}
+							<a
+								href={research.company.website}
+								target="_blank"
+								rel="noreferrer"
+								class="h-7 px-2.5 rounded-[5px] border border-border bg-surface-2 hover:bg-surface-3 text-text-1 text-[11px] font-medium inline-flex items-center gap-1.5 transition-colors"
+							>
+								<Globe class="h-3 w-3 text-brand-400" />
+								<span>{research.company.domain || 'Website'}</span>
+							</a>
+						{/if}
+						{#if research.company.careersUrl}
+							<a
+								href={research.company.careersUrl}
+								target="_blank"
+								rel="noreferrer"
+								class="h-7 px-2.5 rounded-[5px] border border-border bg-surface-2 hover:bg-surface-3 text-text-1 text-[11px] font-medium inline-flex items-center gap-1.5 transition-colors"
+							>
+								<Briefcase class="h-3 w-3 text-emerald-400" />
+								<span>Careers Page</span>
+							</a>
+						{/if}
+						{#if research.company.linkedinPeopleSearchUrl}
+							<a
+								href={research.company.linkedinPeopleSearchUrl}
+								target="_blank"
+								rel="noreferrer"
+								class="h-7 px-2.5 rounded-[5px] border border-border bg-surface-2 hover:bg-surface-3 text-text-1 text-[11px] font-medium inline-flex items-center gap-1.5 transition-colors"
+							>
+								<Search class="h-3 w-3 text-sky-400" />
+								<span>Find Recruiter / RH on LinkedIn</span>
+							</a>
+						{/if}
 					</div>
 
-					<div>
-						<span class="text-[11px] font-mono text-amber-400 block mb-1.5">⚠ Skills to Highlight</span>
-						<div class="flex items-center gap-1.5 flex-wrap">
-							{#each (job.missingSkills || []) as skill}
-								<span class="rounded-[4px] bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 text-[11px] font-mono text-amber-300">
-									{skill}
-								</span>
-							{:else}
-								<span class="text-text-3 text-[11px]">Full stack coverage</span>
+					<!-- Discovered & MX-Validated Emails -->
+					{#if allCompanyEmails.length > 0}
+						<div class="space-y-2 pt-1">
+							{#each allCompanyEmails as item (item.email)}
+								<div
+									class={`flex items-center justify-between gap-2 rounded-[6px] border px-3 py-2 text-xs flex-wrap transition-colors ${
+										selectedEmail === item.email
+											? 'border-brand-500/40 bg-brand-500/8'
+											: 'border-border bg-surface-2/40'
+									}`}
+								>
+									<div class="flex items-center gap-2 min-w-0 flex-wrap">
+										<button
+											type="button"
+											onclick={() => (selectedEmail = item.email)}
+											class="font-mono font-medium text-text-1 hover:text-brand-400 transition-colors cursor-pointer truncate"
+										>
+											{item.email}
+										</button>
+
+										{#if item.confidence === 'verified'}
+											<span class="rounded bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 text-[10px] font-mono text-emerald-300">
+												{item.source === 'job_posting' ? '✓ Found in Job Ad' : '✓ Found on Company Site'}
+											</span>
+										{:else}
+											<span
+												class="rounded bg-amber-500/10 border border-amber-500/25 px-1.5 py-0.5 text-[10px] font-mono text-amber-300"
+												title="No email was published publicly; domain mail server (MX) is verified live and this is a standard HR inbox pattern."
+											>
+												MX-Verified HR Pattern
+											</span>
+										{/if}
+									</div>
+
+									<div class="flex items-center gap-1.5 shrink-0">
+										<button
+											type="button"
+											onclick={() => copyEmailAddress(item.email)}
+											class="h-7 px-2 rounded-[4px] border border-border bg-surface-1 hover:bg-surface-2 text-text-2 hover:text-text-1 text-[11px] font-mono inline-flex items-center gap-1 transition-colors cursor-pointer"
+										>
+											{#if copiedEmail === item.email}
+												<Check class="h-3 w-3 text-emerald-400" />
+												<span class="text-emerald-400">Copied</span>
+											{:else}
+												<Copy class="h-3 w-3" />
+												<span>Copy</span>
+											{/if}
+										</button>
+
+										<a
+											href={buildMailtoHref(item.email)}
+											onclick={() => { selectedEmail = item.email; }}
+											class="h-7 px-2.5 rounded-[4px] bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-medium inline-flex items-center gap-1 transition-colors"
+											title="Opens your email client pre-filled with your humanized Cold Email"
+										>
+											<Send class="h-3 w-3" />
+											<span>Apply via Email</span>
+										</a>
+									</div>
+								</div>
 							{/each}
+
+							{#if research.emails.verified.length === 0 && research.emails.suggestedPatterns.length > 0}
+								<p class="text-[10px] text-text-3 font-mono">
+									Note: No public email was printed on {research.company.domain}. Patterns above are standard HR inboxes on their MX-verified mail server — you can also use the Careers Page or LinkedIn HR search above.
+								</p>
+							{/if}
 						</div>
-					</div>
-				</div>
+					{:else}
+						<p class="text-[11px] text-text-3">
+							No public hiring email found for this company yet. Use the <strong>Careers Page</strong> or <strong>Find Recruiter on LinkedIn</strong> links above to reach their team directly.
+						</p>
+					{/if}
+				{/if}
 			</div>
 
 			<!-- 4-in-1 AI Pitch Suite -->
 			<div class="rounded-[8px] border border-border bg-surface-1 p-4 space-y-3">
-				<div class="flex items-center justify-between gap-3">
-					<div class="flex items-center gap-2">
+				<div class="flex items-center justify-between gap-2 flex-wrap">
+					<div class="flex items-center gap-2 flex-wrap">
 						<Sparkles class="h-4 w-4 text-brand-400" />
 						<h4 class="text-xs font-semibold text-text-1 uppercase tracking-wider">
-							4-in-1 Pitch Suite
+							Pro Cold Email & Pitch Suite
 						</h4>
+						{#if pitchProvider && pitchProvider !== 'local-template-engine'}
+							<span class="px-1.5 py-0.5 rounded bg-brand-500/15 text-brand-400 font-mono text-[10px]">
+								{pitchProvider}
+							</span>
+						{/if}
+						{#if pitchSyncedWithResearch}
+							<span
+								class="px-1.5 py-0.5 rounded bg-emerald-500/12 border border-emerald-500/25 text-emerald-300 font-mono text-[10px]"
+								title="Generated using deep-scraped tech stack, missing skills & company summary"
+							>
+								✓ Deep Scan
+							</span>
+						{/if}
 					</div>
 
-					<button
-						type="button"
-						onclick={copyPitch}
-						disabled={!pitchContent || isGeneratingPitch}
-						class="h-7 px-2.5 rounded-[4px] border border-border bg-surface-2 hover:bg-surface-3 text-text-2 text-xs font-mono inline-flex items-center gap-1.5 disabled:opacity-50"
-					>
-						{#if isCopied}
-							<Check class="h-3 w-3 text-emerald-400" />
-							<span class="text-emerald-400">Copied</span>
-						{:else}
-							<Copy class="h-3 w-3" />
-							<span>Copy</span>
-						{/if}
-					</button>
+					<div class="flex items-center gap-1.5 flex-wrap">
+						<select
+							value={pitchTone}
+							onchange={(e) => { pitchTone = (e.target as HTMLSelectElement).value as PitchTone; loadPitch(activePitchTab, pitchLang, true); }}
+							class="h-7 rounded-[4px] border border-border bg-surface-2 px-1.5 text-[11px] font-mono text-text-2 focus:border-brand-500 focus:outline-none cursor-pointer"
+							title="Executive tone & email length"
+						>
+							<option value="natural">Pro · Balanced</option>
+							<option value="direct">Startup · Concise</option>
+							<option value="formal">Corporate · ESN</option>
+						</select>
+
+						<div class="inline-flex rounded-[4px] border border-border bg-surface-2 p-0.5 text-[11px] font-mono">
+							<button
+								type="button"
+								onclick={() => { pitchLang = 'fr'; loadPitch(activePitchTab === 'cover-letter-en' ? 'cover-letter-fr' : activePitchTab, 'fr'); }}
+								class={`px-1.5 py-0.5 rounded-[3px] transition-colors cursor-pointer ${pitchLang === 'fr' ? 'bg-brand-500 text-white' : 'text-text-2 hover:text-text-1'}`}
+							>FR</button>
+							<button
+								type="button"
+								onclick={() => { pitchLang = 'en'; loadPitch(activePitchTab === 'cover-letter-fr' ? 'cover-letter-en' : activePitchTab, 'en'); }}
+								class={`px-1.5 py-0.5 rounded-[3px] transition-colors cursor-pointer ${pitchLang === 'en' ? 'bg-brand-500 text-white' : 'text-text-2 hover:text-text-1'}`}
+							>EN</button>
+						</div>
+
+						<button
+							type="button"
+							onclick={() => loadPitch(activePitchTab, pitchLang, true)}
+							disabled={isGeneratingPitch}
+							class="h-7 px-2 rounded-[4px] border border-border bg-surface-2 hover:bg-surface-3 text-text-2 text-xs font-mono inline-flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+							title="Rewrite fresh variation using deep-scraped tech stack"
+						>
+							<RefreshCw class="h-3 w-3 {isGeneratingPitch ? 'animate-spin' : ''}" />
+						</button>
+
+						<button
+							type="button"
+							onclick={copyPitch}
+							disabled={!pitchContent || isGeneratingPitch}
+							class="h-7 px-2.5 rounded-[4px] border border-border bg-surface-2 hover:bg-surface-3 text-text-2 text-xs font-mono inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+						>
+							{#if isCopied}
+								<Check class="h-3 w-3 text-emerald-400" />
+								<span class="text-emerald-400">Copied</span>
+							{:else}
+								<Copy class="h-3 w-3" />
+								<span>Copy</span>
+							{/if}
+						</button>
+					</div>
 				</div>
 
-				<!-- Pitch Tabs -->
-				<div class="flex items-center gap-1 border-b border-border pb-2 flex-wrap">
-					<button
-						type="button"
-						onclick={() => loadPitch('cover-letter-fr')}
-						class={`h-7 px-2.5 rounded-[4px] text-xs transition-colors ${
-							activePitchTab === 'cover-letter-fr'
-								? 'bg-brand-500 text-white font-medium'
-								: 'text-text-2 hover:bg-surface-2'
-						}`}
-					>
-						🇫🇷 Lettre de Motivation
-					</button>
+				<!-- Pitch Tabs (Cold Email First!) -->
+				<div class="flex items-center justify-between gap-2 border-b border-border pb-2 flex-wrap">
+					<div class="flex items-center gap-1 flex-wrap">
+						<button
+							type="button"
+							onclick={() => loadPitch('email')}
+							class={`h-7 px-2.5 rounded-[4px] text-xs transition-colors cursor-pointer ${
+								activePitchTab === 'email'
+									? 'bg-brand-500 text-white font-medium'
+									: 'text-text-2 hover:bg-surface-2'
+							}`}
+						>
+							✉️ Cold Email
+						</button>
 
-					<button
-						type="button"
-						onclick={() => loadPitch('cover-letter-en')}
-						class={`h-7 px-2.5 rounded-[4px] text-xs transition-colors ${
-							activePitchTab === 'cover-letter-en'
-								? 'bg-brand-500 text-white font-medium'
-								: 'text-text-2 hover:bg-surface-2'
-						}`}
-					>
-						🇬🇧 Cover Letter
-					</button>
+						<button
+							type="button"
+							onclick={() => loadPitch('cover-letter-fr')}
+							class={`h-7 px-2.5 rounded-[4px] text-xs transition-colors cursor-pointer ${
+								activePitchTab === 'cover-letter-fr'
+									? 'bg-brand-500 text-white font-medium'
+									: 'text-text-2 hover:bg-surface-2'
+							}`}
+						>
+							🇫🇷 Lettre
+						</button>
 
-					<button
-						type="button"
-						onclick={() => loadPitch('linkedin')}
-						class={`h-7 px-2.5 rounded-[4px] text-xs transition-colors ${
-							activePitchTab === 'linkedin'
-								? 'bg-brand-500 text-white font-medium'
-								: 'text-text-2 hover:bg-surface-2'
-						}`}
-					>
-						💼 LinkedIn DM
-					</button>
+						<button
+							type="button"
+							onclick={() => loadPitch('cover-letter-en')}
+							class={`h-7 px-2.5 rounded-[4px] text-xs transition-colors cursor-pointer ${
+								activePitchTab === 'cover-letter-en'
+									? 'bg-brand-500 text-white font-medium'
+									: 'text-text-2 hover:bg-surface-2'
+							}`}
+						>
+							🇬🇧 Cover Letter
+						</button>
 
-					<button
-						type="button"
-						onclick={() => loadPitch('email')}
-						class={`h-7 px-2.5 rounded-[4px] text-xs transition-colors ${
-							activePitchTab === 'email'
-								? 'bg-brand-500 text-white font-medium'
-								: 'text-text-2 hover:bg-surface-2'
-						}`}
-					>
-						✉️ Cold Email
-					</button>
+						<button
+							type="button"
+							onclick={() => loadPitch('linkedin')}
+							class={`h-7 px-2.5 rounded-[4px] text-xs transition-colors cursor-pointer ${
+								activePitchTab === 'linkedin'
+									? 'bg-brand-500 text-white font-medium'
+									: 'text-text-2 hover:bg-surface-2'
+							}`}
+						>
+							💼 LinkedIn DM
+						</button>
+					</div>
+
+					{#if isAuthenticated && activePitchTab === 'email' && selectedEmail && pitchContent}
+						<a
+							href={buildMailtoHref(selectedEmail)}
+							class="h-7 px-2.5 rounded-[4px] bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-medium inline-flex items-center gap-1 transition-colors"
+						>
+							<Send class="h-3 w-3" />
+							<span>Send to {selectedEmail}</span>
+						</a>
+					{/if}
 				</div>
 
-				<!-- Pitch Content Box -->
-				<div class="relative min-h-[160px] rounded-[6px] border border-border bg-surface-2/40 p-3.5 text-xs text-text-1 font-sans leading-relaxed whitespace-pre-wrap select-text">
-					{#if isGeneratingPitch}
-						<div class="flex items-center justify-center py-10 gap-2 text-text-3 font-mono text-xs">
+				<!-- Pro Gap-Bridge & Custom Focus Bar -->
+				{#if isAuthenticated}
+					<div class="rounded-[6px] border border-border/80 bg-surface-2/30 p-2.5 space-y-2">
+						<div class="flex items-center justify-between gap-2 flex-wrap">
+							<button
+								type="button"
+								onclick={() => { addressGaps = !addressGaps; loadPitch(activePitchTab, pitchLang, true); }}
+								disabled={isGeneratingPitch}
+								class={`h-6 px-2 rounded-[4px] border text-[11px] font-mono inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 ${
+									addressGaps
+										? 'bg-emerald-500/12 border-emerald-500/30 text-emerald-300'
+										: 'bg-surface-1 border-border text-text-3 hover:text-text-1'
+								}`}
+								title="Proactively bridge missing tech requirements by highlighting transferable experience & fast ramp-up"
+							>
+								<span>{addressGaps ? '✓' : '○'}</span>
+								<span>Fast-Ramp Gap Bridge</span>
+							</button>
+
+							{#if bridgedSkillsList.length > 0 && addressGaps}
+								<span class="text-[10px] font-mono text-emerald-300/90 truncate max-w-[340px]">
+									Addressing: {bridgedSkillsList.join(' · ')}
+								</span>
+							{:else if effectiveMissingSkills.length > 0 && !addressGaps}
+								<span class="text-[10px] font-mono text-text-3">
+									Gap bridge paused ({effectiveMissingSkills.slice(0, 3).join(', ')})
+								</span>
+							{:else}
+								<span class="text-[10px] font-mono text-text-3">
+									Strong stack overlap detected
+								</span>
+							{/if}
+						</div>
+
+						<!-- Optional Custom Angle / Availability Input -->
+						<div class="flex items-center gap-1.5">
+							<input
+								type="text"
+								bind:value={customPitchNote}
+								onkeydown={(e) => { if (e.key === 'Enter') loadPitch(activePitchTab, pitchLang, true); }}
+								placeholder={pitchLang === 'fr' ? 'Angle perso (ex: dispo immédiatement pour PFE 6 mois, motivé à monter sur AWS...)' : 'Custom focus (e.g., available immediately, ready to ramp fast on Kubernetes...)'}
+								class="flex-1 h-7 rounded-[4px] border border-border bg-surface-1 px-2 text-[11px] text-text-1 placeholder:text-text-3 focus:border-brand-500 focus:outline-none"
+							/>
+							<button
+								type="button"
+								onclick={() => loadPitch(activePitchTab, pitchLang, true)}
+								disabled={isGeneratingPitch}
+								class="h-7 px-2.5 rounded-[4px] bg-brand-500/15 hover:bg-brand-500/25 border border-brand-500/30 text-brand-300 text-[11px] font-mono transition-colors cursor-pointer disabled:opacity-50"
+							>
+								Rewrite
+							</button>
+						</div>
+
+						<div class="flex items-center gap-1 flex-wrap">
+							{#each quickNoteChips as chip}
+								<button
+									type="button"
+									onclick={() => applyQuickChip(chip)}
+									disabled={isGeneratingPitch}
+									class="px-2 py-0.5 rounded-[4px] border border-border bg-surface-1 hover:border-brand-500/40 hover:text-brand-300 text-[10px] font-mono text-text-3 transition-colors cursor-pointer disabled:opacity-50"
+								>
+									+ {chip}
+								</button>
+							{/each}
+						</div>
+					</div>
+				{/if}
+
+				<!-- Cold Email Quality & Subject Preview Bar -->
+				{#if isAuthenticated && activePitchTab === 'email' && pitchContent && !isGeneratingPitch}
+					<div class="flex items-center justify-between gap-2 rounded-[6px] border border-border/70 bg-surface-2/25 px-2.5 py-1.5 text-[11px] flex-wrap">
+						<div class="flex items-center gap-2 min-w-0 flex-1">
+							{#if liveEmailSubject}
+								<span class="font-mono text-text-3 shrink-0">Subj:</span>
+								<span class="text-text-1 font-medium truncate" title={liveEmailSubject}>{liveEmailSubject}</span>
+								<button
+									type="button"
+									onclick={copyEmailSubject}
+									class="px-1.5 py-0.5 rounded border border-border bg-surface-1 hover:bg-surface-2 text-[10px] font-mono text-text-2 shrink-0 cursor-pointer"
+								>
+									{copiedSubject ? '✓' : 'Copy'}
+								</button>
+							{/if}
+						</div>
+						<span
+							class={`font-mono text-[10px] shrink-0 px-1.5 py-0.5 rounded ${
+								liveEmailWordCount >= 75 && liveEmailWordCount <= 170
+									? 'bg-emerald-500/12 text-emerald-300'
+									: 'bg-amber-500/12 text-amber-300'
+							}`}
+						>
+							{liveEmailWordCount} words · ~{liveEmailReadSec}s read
+						</span>
+					</div>
+				{/if}
+
+				<!-- Pitch Content Box (Editable or Freemium Unlock) -->
+				<div class="relative min-h-[210px] rounded-[6px] border border-border bg-surface-2/40 p-2">
+					{#if !isAuthenticated}
+						<div class="flex flex-col items-center justify-center py-8 px-4 text-center space-y-3">
+							<div class="h-9 w-9 rounded-[8px] bg-brand-500/10 border border-brand-500/25 flex items-center justify-center text-brand-400">
+								<Lock class="h-4 w-4" />
+							</div>
+							<div class="space-y-1 max-w-sm">
+								<p class="text-xs font-semibold text-text-1">Unlock Pro Cold Email & AI Pitch Suite</p>
+								<p class="text-[11px] text-text-3 leading-relaxed">
+									Sign in or create a free account to generate executive Cold Emails (with fast-ramp gap bridging), LinkedIn DMs, and Cover Letters backed by your CV.
+								</p>
+							</div>
+							<div class="flex items-center gap-2 pt-1">
+								<button
+									type="button"
+									onclick={() => onRequireAuth?.('Sign in to generate Pro Cold Emails, Cover Letters & LinkedIn DMs.', 'login')}
+									class="h-8 px-3.5 rounded-[6px] border border-border bg-surface-1 hover:bg-surface-2 text-text-1 text-xs font-medium transition-colors cursor-pointer"
+								>
+									Sign In
+								</button>
+								<button
+									type="button"
+									onclick={() => onRequireAuth?.('Create a free account to unlock the AI Pitch Suite & CV Studio.', 'register')}
+									class="h-8 px-3.5 rounded-[6px] bg-brand-500 hover:bg-brand-600 text-white text-xs font-medium transition-colors cursor-pointer"
+								>
+									Sign Up Free
+								</button>
+							</div>
+						</div>
+					{:else if isGeneratingPitch}
+						<div class="flex items-center justify-center py-14 gap-2 text-text-3 font-mono text-xs">
 							<Sparkles class="h-4 w-4 animate-spin text-brand-400" />
-							<span>Tailoring application pitch to role...</span>
+							<span>Crafting executive outreach & bridging missing skills...</span>
 						</div>
 					{:else if pitchContent}
-						{pitchContent}
+						<textarea
+							bind:value={pitchContent}
+							oninput={() => { userEditedPitch = true; }}
+							rows="11"
+							class="w-full min-h-[210px] bg-transparent p-1.5 text-xs text-text-1 font-sans leading-relaxed focus:outline-none resize-y"
+						></textarea>
 					{:else}
-						<span class="text-text-3">No pitch generated.</span>
+						<div class="py-12 text-center text-text-3 text-xs">No pitch generated.</div>
 					{/if}
 				</div>
 			</div>
 
-			<!-- Full Job Description -->
+			<!-- Full Scraped Job Description -->
 			<div class="space-y-2">
-				<h4 class="text-xs font-semibold uppercase tracking-wider text-text-2">
-					Job Description
-				</h4>
+				<div class="flex items-center justify-between gap-2">
+					<h4 class="text-xs font-semibold uppercase tracking-wider text-text-2">
+						Full Job Description
+					</h4>
+					{#if effectiveDescription.length > 750}
+						<button
+							type="button"
+							onclick={() => (showFullDesc = !showFullDesc)}
+							class="text-[11px] font-mono text-brand-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+						>
+							{#if showFullDesc}
+								<span>Show less</span>
+								<ChevronUp class="h-3 w-3" />
+							{:else}
+								<span>Expand full posting ({effectiveDescription.length} chars)</span>
+								<ChevronDown class="h-3 w-3" />
+							{/if}
+						</button>
+					{/if}
+				</div>
 				<div class="rounded-[8px] border border-border bg-surface-2/20 p-4 text-xs text-text-1 font-sans leading-relaxed whitespace-pre-wrap select-text">
-					{job.description || 'No detailed description provided by provider.'}
+					{#if effectiveDescription}
+						{showFullDesc || effectiveDescription.length <= 750
+							? effectiveDescription
+							: effectiveDescription.slice(0, 750) + '…'}
+					{:else}
+						No detailed description provided by provider. Click "Apply on Portal" to view the original listing.
+					{/if}
 				</div>
 			</div>
 		</div>

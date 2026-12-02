@@ -17,13 +17,14 @@ const TOP_MOROCCO_ESNS = [
 
 async function searchMoroccoESNs({ keywords = '', experienceLevel = 'all', limit = 25 } = {}) {
   const isIntern = experienceLevel === 'internship';
-  const query = `${keywords ? `${keywords} ` : ''}${isIntern ? 'stage PFE ' : ''}(Capgemini OR DXC OR CGI OR Alten OR Inetum OR SQLI OR Atos OR Sofrecom OR Oracle)`;
+  const rawKw = /^(software engineer|informatique)$/i.test(keywords.trim()) ? '' : keywords.trim();
+  const query = `${rawKw ? `${rawKw} ` : ''}${isIntern ? 'stage PFE ' : ''}(Capgemini OR DXC OR CGI OR Alten OR Inetum OR SQLI OR Atos OR Sofrecom OR Oracle)`;
   try {
     const live = await searchLinkedIn({ keywords: query, location: 'Morocco', experienceLevel, limit: Math.min(limit, 30) });
     if (live && live.length > 0) return live.map(j => scraper.normalize({ ...j, source: 'Morocco Top ESN Hub', tags: ['Maroc ESN', 'Nearshore'] }));
   } catch (err) {}
 
-  const kw = keywords.toLowerCase();
+  const kw = rawKw.toLowerCase();
   const jobs = [];
   for (const esn of TOP_MOROCCO_ESNS) {
     if (jobs.length >= limit) break;

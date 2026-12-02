@@ -127,13 +127,15 @@ async function searchJobs(options = {}) {
   } = options;
 
   const cacheKey = JSON.stringify({ domain, keywords, experienceLevel, location, source, workType, limit });
+  if (forceRefresh) cache.clear();
   const cached = cache.get(cacheKey);
   if (!forceRefresh && cached && (Date.now() - cached.timestamp < CACHE_TTL)) {
     return { ...cached.data, fromCache: true };
   }
 
   // Construct search query
-  let finalKeywords = keywords.trim();
+  const userKw = keywords.trim();
+  let finalKeywords = userKw;
   let remotiveCategory = '';
 
   if (domain && DOMAIN_PRESETS[domain]) {
@@ -147,15 +149,17 @@ async function searchJobs(options = {}) {
   }
 
   // Specific query for location
-  const isMorocco = location.toLowerCase().includes('morocco');
+  const isMorocco = /morocco|maroc/i.test(location);
   const isRemoteOnly = workType === 'remote' || location.toLowerCase().includes('remote');
 
-  // Clean primary keyword
-  let cleanKw = keywords.trim();
+  // Clean primary keyword (global) vs bilingual keyword (Morocco boards)
+  let cleanKw = finalKeywords.trim();
   if (!cleanKw && domain !== 'all') {
-    if (domain === 'ai') cleanKw = 'AI Machine Learning';
-    else if (domain === 'cybersecurity') cleanKw = 'Cybersecurity';
-    else if (domain === 'dev') cleanKw = 'Software Engineer Developer';
+    if (domain === 'ai') cleanKw = 'AI Machine Learning Data';
+    else if (domain === 'cybersecurity' || domain === 'security') cleanKw = 'Cybersecurity';
+    else if (domain === 'dev' || domain === 'fullstack') cleanKw = 'Fullstack Software Developer';
+    else if (domain === 'frontend') cleanKw = 'Frontend React Angular Developer';
+    else if (domain === 'backend') cleanKw = 'Backend Node Java Python Developer';
     else if (domain === 'cloud') cleanKw = 'DevOps Cloud Engineer';
     else if (domain === 'data') cleanKw = 'Data Analyst Engineer';
     else if (domain === 'mobile') cleanKw = 'Mobile Developer';
@@ -163,13 +167,35 @@ async function searchJobs(options = {}) {
     cleanKw = 'software engineer';
   }
 
+  const MOROCCO_DOMAIN_KW = {
+    ai: 'data',
+    data: 'data',
+    cloud: 'devops',
+    mobile: 'mobile',
+    frontend: 'frontend',
+    backend: 'backend',
+    fullstack: 'fullstack',
+    security: 'cyber',
+    cybersecurity: 'cyber',
+    dev: '',
+    all: ''
+  };
+  const moroccoKw = userKw || MOROCCO_DOMAIN_KW[domain] || '';
+
   const tasks = [];
 
   // 1. LinkedIn (Live Guest Scraper)
   if (source === 'all' || source === 'linkedin') {
     let liQuery = cleanKw;
-    if (experienceLevel === 'internship' && isMorocco) {
-      liQuery = `stage ${domain !== 'all' ? domain : 'informatique'}`;
+    if (isMorocco) {
+      const topic = userKw || moroccoKw || 'informatique OR développeur OR software OR data OR cloud';
+      if (experienceLevel === 'internship') {
+        liQuery = `(${topic}) (stage OR PFE OR stagiaire OR intern)`;
+      } else if (experienceLevel === 'entry') {
+        liQuery = `(${topic}) (junior OR débutant OR PFE OR "jeune diplômé")`;
+      } else if (!userKw && domain === 'all') {
+        liQuery = '(développeur OR "software engineer" OR ingénieur informatique)';
+      }
     } else if (experienceLevel === 'internship' && !liQuery.toLowerCase().includes('intern')) {
       liQuery = `${liQuery} intern`;
     } else if (experienceLevel === 'entry' && !liQuery.toLowerCase().includes('junior')) {
@@ -177,286 +203,226 @@ async function searchJobs(options = {}) {
     }
 
     tasks.push(
-      searchLinkedIn({
+      wrapProvider('LinkedIn', () => searchLinkedIn({
         keywords: liQuery,
         location,
         experienceLevel,
         workType,
-        limit: Math.min(limit, 25)
-      }).catch(err => {
-        console.error('LinkedIn error:', err.message);
-        return [];
-      })
+        limit: Math.min(limit, isMorocco ? 30 : 25)
+      }))
     );
   }
 
   // 2. Indeed (Live via ts-jobspy crawler)
   if (source === 'all' || source === 'indeed') {
     tasks.push(
-      searchIndeed({
-        keywords: cleanKw,
+      wrapProvider('Indeed', () => searchIndeed({
+        keywords: userKw || (isMorocco ? (moroccoKw || 'software engineer') : cleanKw),
         location: isMorocco ? 'Morocco' : (isRemoteOnly ? 'Remote' : location),
         experienceLevel,
         workType,
-        limit: Math.min(limit, 15)
-      }).catch(err => {
-        console.error('Indeed error:', err.message);
-        return [];
-      })
+        limit: Math.min(limit, isMorocco ? 25 : 15)
+      }))
     );
   }
 
   // 3. Talent.com Morocco (ma.talent.com)
   if ((source === 'all' || source === 'talent-morocco') && (isMorocco || location === 'Worldwide')) {
     tasks.push(
-      searchTalentMorocco({
-        keywords: cleanKw,
+      wrapProvider('Talent.com (Maroc)', () => searchTalentMorocco({
+        keywords: moroccoKw,
         experienceLevel,
         limit: Math.min(limit, 20)
-      }).catch(err => {
-        console.error('Talent.com Morocco error:', err.message);
-        return [];
-      })
+      }))
     );
   }
 
   // 4. Jobzyn.com (Maroc Tech & Startups)
   if ((source === 'all' || source === 'jobzyn') && (isMorocco || location === 'Worldwide')) {
     tasks.push(
-      searchJobzyn({
-        keywords: cleanKw,
+      wrapProvider('Jobzyn.com', () => searchJobzyn({
+        keywords: moroccoKw,
         experienceLevel,
-        limit: Math.min(limit, 20)
-      }).catch(err => {
-        console.error('Jobzyn error:', err.message);
-        return [];
-      })
+        limit: Math.min(limit, 25)
+      }))
     );
   }
 
   // 5. WeTech.ma (100% IT Maroc)
   if ((source === 'all' || source === 'wetech') && (isMorocco || location === 'Worldwide')) {
     tasks.push(
-      searchWeTech({
-        keywords: cleanKw,
+      wrapProvider('WeTech.ma', () => searchWeTech({
+        keywords: moroccoKw,
         experienceLevel,
-        limit: Math.min(limit, 15)
-      }).catch(err => {
-        console.error('WeTech error:', err.message);
-        return [];
-      })
+        limit: Math.min(limit, 20)
+      }))
     );
   }
 
   // 6. Morocco Top ESN Hub (Capgemini, DXC, CGI, Alten, Inetum, SQLI, Atos, Sofrecom, Oracle Labs)
   if ((source === 'all' || source === 'esn-morocco') && (isMorocco || location === 'Worldwide')) {
     tasks.push(
-      searchMoroccoESNs({
-        keywords: cleanKw,
+      wrapProvider('Morocco Top ESN Hub', () => searchMoroccoESNs({
+        keywords: moroccoKw,
         experienceLevel,
-        limit: Math.min(limit, 20)
-      }).catch(err => {
-        console.error('Morocco ESN Hub error:', err.message);
-        return [];
-      })
+        limit: Math.min(limit, 25)
+      }))
     );
   }
 
   // 7. Rekrute.com (Morocco tech portal)
   if ((source === 'all' || source === 'rekrute') && (isMorocco || location === 'Worldwide')) {
     tasks.push(
-      searchRekrute({
-        keywords: cleanKw || 'informatique',
+      wrapProvider('Rekrute.com', () => searchRekrute({
+        keywords: moroccoKw,
         experienceLevel,
-        limit: Math.min(limit, 15)
-      }).catch(err => {
-        console.error('Rekrute error:', err.message);
-        return [];
-      })
+        limit: Math.min(limit, isMorocco ? 25 : 15)
+      }))
     );
   }
 
   // 8. Dreamjob.ma (Moroccan IT jobs & concours)
   if ((source === 'all' || source === 'dreamjob') && (isMorocco || location === 'Worldwide')) {
     tasks.push(
-      searchDreamjob({
-        keywords: cleanKw,
+      wrapProvider('Dreamjob.ma', () => searchDreamjob({
+        keywords: moroccoKw,
         experienceLevel,
-        limit: Math.min(limit, 15)
-      }).catch(err => {
-        console.error('Dreamjob error:', err.message);
-        return [];
-      })
+        limit: Math.min(limit, isMorocco ? 20 : 15)
+      }))
     );
   }
 
   // 9. GitHub Tech Index / SimplifyJobs (2,400+ Internships & New Grad)
-  if (source === 'all' || source === 'simplify' || source === 'github') {
+  if ((source === 'all' || source === 'simplify' || source === 'github') && (!isMorocco || isRemoteOnly)) {
     tasks.push(
-      searchSimplify({
+      wrapProvider('Simplify / GitHub Internships', () => searchSimplify({
         keywords: cleanKw,
         experienceLevel,
         location: isMorocco ? '' : location,
         limit: Math.min(limit, 30)
-      }).catch(err => {
-        console.error('SimplifyJobs error:', err.message);
-        return [];
-      })
+      }))
     );
   }
 
   // 10. Relocate.me (Visa Sponsorship & Relocation)
   if ((source === 'all' || source === 'relocate') && (!isMorocco || isRemoteOnly)) {
     tasks.push(
-      searchRelocate({
+      wrapProvider('Relocate.me', () => searchRelocate({
         keywords: cleanKw,
         experienceLevel,
         limit: Math.min(limit, 15)
-      }).catch(err => {
-        console.error('Relocate.me error:', err.message);
-        return [];
-      })
+      }))
     );
   }
 
   // 11. Y Combinator Official Job Stories
-  if (source === 'all' || source === 'yc') {
+  if ((source === 'all' || source === 'yc') && (!isMorocco || isRemoteOnly)) {
     tasks.push(
-      searchYCJobs({
+      wrapProvider('Y Combinator', () => searchYCJobs({
         keywords: cleanKw,
         experienceLevel,
         limit: Math.min(limit, 10)
-      }).catch(err => {
-        console.error('YC Jobs error:', err.message);
-        return [];
-      })
+      }))
     );
   }
 
   // 12. Himalayas API (Remote Worldwide Tech)
   if ((source === 'all' || source === 'himalayas') && (!isMorocco || isRemoteOnly)) {
     tasks.push(
-      searchHimalayas({
+      wrapProvider('Himalayas', () => searchHimalayas({
         keywords: cleanKw,
         experienceLevel,
         limit: Math.min(limit, 20)
-      }).catch(err => {
-        console.error('Himalayas error:', err.message);
-        return [];
-      })
+      }))
     );
   }
 
   // 13. Jobicy API (Remote Worldwide)
   if ((source === 'all' || source === 'jobicy') && (!isMorocco || isRemoteOnly)) {
     tasks.push(
-      searchJobicy({
+      wrapProvider('Jobicy', () => searchJobicy({
         keywords: cleanKw,
         experienceLevel,
         limit: Math.min(limit, 20)
-      }).catch(err => {
-        console.error('Jobicy error:', err.message);
-        return [];
-      })
+      }))
     );
   }
 
   // 14. WeWorkRemotely RSS (Programming & DevOps)
   if ((source === 'all' || source === 'wwr') && (!isMorocco || isRemoteOnly)) {
     tasks.push(
-      searchWeWorkRemotely({
+      wrapProvider('WeWorkRemotely', () => searchWeWorkRemotely({
         keywords: cleanKw,
         experienceLevel,
         limit: Math.min(limit, 15)
-      }).catch(err => {
-        console.error('WWR error:', err.message);
-        return [];
-      })
+      }))
     );
   }
 
   // 15. Remotive API
   if ((source === 'all' || source === 'remotive') && (!isMorocco || isRemoteOnly)) {
     tasks.push(
-      searchRemotive({
+      wrapProvider('Remotive', () => searchRemotive({
         keywords: cleanKw,
         category: remotiveCategory,
         experienceLevel,
         limit: Math.min(limit, 20)
-      }).catch(err => {
-        console.error('Remotive error:', err.message);
-        return [];
-      })
+      }))
     );
   }
 
   // 16. RemoteOK API
   if ((source === 'all' || source === 'remoteok') && (!isMorocco || isRemoteOnly)) {
     tasks.push(
-      searchRemoteOK({
+      wrapProvider('RemoteOK', () => searchRemoteOK({
         keywords: cleanKw,
         experienceLevel,
         limit: Math.min(limit, 20)
-      }).catch(err => {
-        console.error('RemoteOK error:', err.message);
-        return [];
-      })
+      }))
     );
   }
 
   // 17. Arbeitnow API (Europe & Global)
   if ((source === 'all' || source === 'arbeitnow') && (!isMorocco || isRemoteOnly)) {
     tasks.push(
-      searchArbeitnow({
+      wrapProvider('Arbeitnow', () => searchArbeitnow({
         keywords: cleanKw,
         experienceLevel,
         limit: Math.min(limit, 20)
-      }).catch(err => {
-        console.error('Arbeitnow error:', err.message);
-        return [];
-      })
+      }))
     );
   }
 
   // 18. Hacker News (Who is Hiring - Startup Founders)
-  if (source === 'all' || source === 'hackernews') {
+  if ((source === 'all' || source === 'hackernews') && (!isMorocco || isRemoteOnly)) {
     tasks.push(
-      searchHackerNews({
+      wrapProvider('Hacker News', () => searchHackerNews({
         keywords: cleanKw,
         experienceLevel,
         limit: Math.min(limit, 10)
-      }).catch(err => {
-        console.error('HackerNews error:', err.message);
-        return [];
-      })
+      }))
     );
   }
 
   // 19. Emploi.ma (Morocco IT Section)
   if ((source === 'all' || source === 'emploi-ma') && (isMorocco || location === 'Worldwide')) {
     tasks.push(
-      searchEmploiMa({
-        keywords: cleanKw,
+      wrapProvider('Emploi.ma', () => searchEmploiMa({
+        keywords: moroccoKw,
         experienceLevel,
-        limit: Math.min(limit, 20)
-      }).catch(err => {
-        console.error('Emploi.ma error:', err.message);
-        return [];
-      })
+        limit: Math.min(limit, 25)
+      }))
     );
   }
 
   // 20. Custom User Providers (RSS Feeds & JSON APIs defined in data/custom_providers.json)
   if (source === 'all' || source === 'custom') {
     tasks.push(
-      searchCustomProviders({
+      wrapProvider('Custom Feeds', () => searchCustomProviders({
         keywords: cleanKw,
         experienceLevel,
         limit: Math.min(limit, 25)
-      }).catch(err => {
-        console.error('Custom providers error:', err.message);
-        return [];
-      })
+      }))
     );
   }
 
@@ -515,14 +481,15 @@ async function searchJobs(options = {}) {
       other: 0
     },
     bySource: {
-      linkedin: uniqueJobs.filter(j => j.source === 'LinkedIn').length,
-      indeed: uniqueJobs.filter(j => j.source === 'Indeed').length,
+      linkedin: uniqueJobs.filter(j => j.source.includes('LinkedIn')).length,
+      indeed: uniqueJobs.filter(j => j.source.includes('Indeed')).length,
       talentMorocco: uniqueJobs.filter(j => j.source.includes('Talent.com')).length,
       dreamjob: uniqueJobs.filter(j => j.source.includes('Dreamjob')).length,
       jobzyn: uniqueJobs.filter(j => j.source.includes('Jobzyn')).length,
       wetech: uniqueJobs.filter(j => j.source.includes('WeTech')).length,
       esnMorocco: uniqueJobs.filter(j => j.source.includes('Morocco Top ESN')).length,
-      rekrute: uniqueJobs.filter(j => j.source === 'Rekrute').length,
+      rekrute: uniqueJobs.filter(j => j.source.includes('Rekrute')).length,
+      emploiMa: uniqueJobs.filter(j => j.source.includes('Emploi.ma')).length,
       github: uniqueJobs.filter(j => j.source.includes('GitHub')).length,
       relocate: uniqueJobs.filter(j => j.source === 'Relocate.me').length,
       yc: uniqueJobs.filter(j => j.source.includes('Y Combinator')).length,

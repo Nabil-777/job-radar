@@ -1,8 +1,19 @@
+const { pathToFileURL } = require('url');
 const pdfjs = require('pdfjs-dist/legacy/build/pdf.mjs');
 
-// Disable external worker in Node environment
+// Configure worker in Node environment
 if (pdfjs.GlobalWorkerOptions) {
-  pdfjs.GlobalWorkerOptions.workerSrc = '';
+  try {
+    const workerPath = require.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs');
+    pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(workerPath).href;
+  } catch (e) {
+    try {
+      const fallbackWorkerPath = require.resolve('pdfjs-dist/build/pdf.worker.mjs');
+      pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(fallbackWorkerPath).href;
+    } catch (_) {
+      // Fallback
+    }
+  }
 }
 
 /**
@@ -25,7 +36,8 @@ async function readPdfLayout(buffer) {
     data: uint8,
     useSystemFonts: true,
     disableFontFace: true,
-    isEvalSupported: false
+    isEvalSupported: false,
+    verbosity: 0
   });
 
   const doc = await loadingTask.promise;

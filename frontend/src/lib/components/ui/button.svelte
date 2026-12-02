@@ -26,7 +26,7 @@
 	// Variants strictly following the design system tokens
 	const variantStyles: Record<ButtonVariant, string> = {
 		default:
-			'bg-brand-500 text-white font-medium hover:bg-brand-600 active:bg-brand-700 border border-transparent shadow-[0_1px_2px_rgba(0,0,0,0.04)]',
+			'bg-brand-500 text-[#0B0B0C] font-semibold hover:bg-brand-400 active:bg-brand-600 border border-transparent shadow-[0_1px_2px_rgba(0,0,0,0.04)]',
 		outline:
 			'bg-surface-1 text-text-1 border border-border hover:bg-surface-2 active:bg-surface-3 shadow-[0_1px_2px_rgba(0,0,0,0.02)]',
 		ghost:

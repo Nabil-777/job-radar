@@ -4,9 +4,13 @@ export interface Job {
 	company: string;
 	location: string;
 	contract?: string;
+	contractType?: string;
+	experienceLevel?: string;
+	experience_level?: string;
 	domain?: string;
 	url: string;
 	description?: string;
+	tags?: string[];
 	postedAt?: string;
 	postedAtLabel?: string;
 	isFresh?: boolean;
@@ -16,6 +20,17 @@ export interface Job {
 	missingSkills?: string[];
 	salary?: string;
 	source?: string;
+	moroccoBadge?: string;
+	accessibilityBadge?: string;
+	remoteTrack?: 'it-entry' | 'no-exp';
+	remoteCategory?: string;
+	hasBilingualBonus?: boolean;
+	vibeTrack?: 'ai-coding' | 'ai-agents' | 'automation' | 'nocode-mvp';
+	vibeBadge?: string;
+	vibeTools?: string[];
+	vibeScore?: number;
+	workType?: 'job' | 'gig';
+	acceptsMorocco?: boolean;
 }
 
 export type ApplicationStage = 'saved' | 'applied' | 'screening' | 'interview' | 'offer' | 'rejected';
@@ -88,4 +103,4 @@ export interface StructuredCv {
 	}>;
 }
 
-export type ActiveTab = 'radar' | 'morocco' | 'tracker' | 'cv-profile';
+export type ActiveTab = 'radar' | 'morocco' | 'remote-ma' | 'vibe-coders' | 'freelance' | 'tracker' | 'cv-profile' | 'admin';

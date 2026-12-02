@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { generateTailoredCV } = require('../src/services/aiService');
+const { generateTailoredCV, polishResumeText } = require('../src/services/aiService');
 const { generateTailoredResume } = require('../src/services/cvGeneratorService');
 const { parseResumeText } = require('../src/services/cvParserService');
 const { readPdfLayout } = require('../src/utils/pdfLayoutReader');
@@ -236,4 +236,153 @@ test('readPdfLayout rejects empty or corrupted buffers with SCANNED_PDF_UNSUPPOR
   await assert.rejects(async () => {
     await readPdfLayout(Buffer.from('Not a real PDF stream content at all'));
   });
+});
+
+test('readPdfLayout successfully parses text from a valid PDF buffer without worker errors', async () => {
+  const minimalPdf = Buffer.from(
+    "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /MediaBox [0 0 612 792] /Contents 5 0 R >>\nendobj\n4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n5 0 obj\n<< /Length 64 >>\nstream\nBT\n/F1 24 Tf\n100 700 Td\n(Nabil Developer Fullstack Engineer) Tj\nET\nendstream\nendobj\nxref\n0 6\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n0000000261 00000 n \n0000000339 00000 n \ntrailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n453\n%%EOF\n"
+  );
+  const text = await readPdfLayout(minimalPdf);
+  assert.ok(text.includes('Nabil Developer'));
+});
+
+test('parseResumeText extracts multiple internships (even unbulleted 2-column paragraphs) and multiple degrees', async () => {
+  const twoStageResume = `
+Software Engineer, Nabil Baghoughi
+nabil@example.com | +212 612-000000 | Casablanca, Morocco | github.com/Nabil-777
+
+Professional Experience
+Full Stack Developer Intern, ADS (AHLAN DIGITAL SOLUTION)
+Architected and developed a full-stack enterprise Timesheet & Billing platform using Next.js,
+NestJS, Prisma ORM, and PostgreSQL, streamlining invoicing.
+01/2026 - 06/2026
+Casablanca
+Implemented centralized authentication and RBAC by integrating Keycloak (SSO/OAuth2/OIDC).
+Full-Stack Developer Intern, Ark-x Talent Factory
+10/2025 - 01/2026
+Oujda
+• Engineered scalable full-stack web solutions using the MERN stack (MongoDB, ExpressJS, ReactJS, NodeJS).
+
+Education
+Software Engineer, 1337 Coding School (42 Network) 10/2022 - Present
+Benguerir
+Bachelor's Degree in Mathematical and Computer Sciences, Multidisciplinary Faculty of Taza
+
+Projects
+Transcendence, Django REST, PostgreSQL, Docker
+• Built a real-time multiplayer backend with JWT authentication.
+`;
+
+  const parsed = await parseResumeText(twoStageResume);
+  assert.equal(parsed.basics.fullName, 'Nabil Baghoughi');
+  assert.equal(parsed.workExperience.length, 2);
+  assert.ok(parsed.workExperience[0].company.includes('ADS'));
+  assert.ok(parsed.workExperience[0].bullets.length >= 2);
+  assert.ok(parsed.workExperience[1].company.includes('Ark-x'));
+  assert.equal(parsed.education.length, 2);
+  assert.ok(parsed.education[0].institution.includes('1337'));
+  assert.ok(parsed.education[1].institution.includes('Taza'));
+  assert.equal(parsed.projects.length, 1);
+});
+
+test('generateTailoredResume renders timeline, swiss, and minimalist templates with custom designSettings & keywordScore', async () => {
+  const job = {
+    title: 'Full-Stack React & NestJS Engineer',
+    company: 'TechCorp',
+    location: 'Casablanca',
+    tags: ['React', 'NestJS', 'Docker']
+  };
+  const profile = {
+    full_name: 'Nabil Baghoughi',
+    skills_json: JSON.stringify(['React', 'NestJS', 'Docker', 'PostgreSQL']),
+    education_summary: '1337 Coding School'
+  };
+
+  for (const tpl of ['timeline', 'swiss', 'minimalist']) {
+    const res = await generateTailoredResume({
+      job,
+      profile,
+      language: 'en',
+      template: tpl,
+      designSettings: {
+        themeColor: '#0F766E',
+        fontSizePt: 8.5,
+        lineHeight: 1.28,
+        sectionOrder: ['summary', 'projects', 'experience', 'education', 'skills', 'languages']
+      }
+    });
+    assert.equal(res.success, true);
+    assert.ok(res.renderedHtml.includes(`cv-template-${tpl}`));
+    assert.ok(res.renderedHtml.includes('--cv-accent: #0F766E'));
+    assert.match(res.renderedHtml, /@page\s*\{[^}]*margin:\s*0\s*;/);
+    assert.equal(res.atsAnalysis.keywordScore, 100);
+    const projIdx = res.renderedHtml.indexOf('data-section="projects"');
+    const eduIdx = res.renderedHtml.indexOf('data-section="education"');
+    if (projIdx !== -1 && eduIdx !== -1) assert.ok(projIdx < eduIdx);
+  }
+});
+
+test('polishResumeText refines snippets with LLM and falls back cleanly offline', async () => {
+  const resLlm = await polishResumeText({
+    text: 'Built billing platform with NestJS.',
+    mode: 'impact',
+    language: 'en',
+    llmCall: async () => ({
+      provider: 'mwapi',
+      model: 'claude-sonnet-4-6',
+      data: { polishedText: 'Architected an enterprise billing platform using NestJS and PostgreSQL.' }
+    })
+  });
+  assert.equal(resLlm.success, true);
+  assert.equal(resLlm.provider, 'mwapi');
+  assert.ok(resLlm.polishedText.includes('Architected'));
+
+  const resFallback = await polishResumeText({
+    text: '- Built billing platform with NestJS.',
+    mode: 'concise',
+    language: 'en',
+    llmCall: async () => null
+  });
+  assert.equal(resFallback.success, true);
+  assert.equal(resFallback.provider, 'local-fallback');
+  assert.equal(resFallback.polishedText, 'Built billing platform with NestJS.');
+});
+
+test('English CV translates French institution names (Faculté -> Faculty) and keeps skill keywords clean (non-heavy bold)', async () => {
+  const profile = {
+    full_name: 'Nabil Baghoughi',
+    location: 'Casablanca, Maroc',
+    structured_cv_json: JSON.stringify({
+      basics: { fullName: 'Nabil Baghoughi', location: 'Casablanca, Maroc', email: 'nabil@example.org', headline: 'Software Engineer', summary: '' },
+      education: [
+        {
+          institution: 'Faculté Polydisciplinaire de Taza — Université Sidi Mohamed Ben Abdellah (USMBA)',
+          degree: "Bachelor's Degree in Mathematical and Computer Sciences (SMI)",
+          location: 'Taza, Maroc',
+          startDate: '',
+          endDate: '',
+          highlights: []
+        }
+      ],
+      workExperience: [],
+      projects: [],
+      skills: { languages: ['TypeScript'], frameworks: ['React'], databases: ['PostgreSQL'], cloudDevOps: ['Docker'], aiCyberData: [], engineeringPractices: [] },
+      certifications: [],
+      spokenLanguages: []
+    })
+  };
+
+  const enRes = await generateTailoredResume({
+    job: { title: 'Frontend React Engineer', company: 'GlobalCo', location: 'Remote', tags: ['React', 'TypeScript'] },
+    profile,
+    language: 'en',
+    llmCall: async () => null
+  });
+
+  const eduInst = enRes.tailoredResumeJson.education[0].institution;
+  assert.ok(eduInst.includes('Multidisciplinary Faculty of Taza'), `Expected English Faculty, got: ${eduInst}`);
+  assert.ok(eduInst.includes('Sidi Mohamed Ben Abdellah University'), `Expected English University, got: ${eduInst}`);
+  assert.ok(!/Facult[eé]/i.test(eduInst), 'English CV must not contain French "Faculté"');
+  assert.equal(enRes.tailoredResumeJson.basics.location, 'Casablanca, Morocco');
+  assert.match(enRes.renderedHtml, /\.cv-keyword-match\s*\{\s*font-weight:\s*400;/);
 });

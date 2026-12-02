@@ -3,11 +3,13 @@ const scraper = new BaseScraper('Emploi.ma');
 
 async function searchEmploiMa({ keywords = '', experienceLevel = 'all', limit = 25 } = {}) {
   try {
-    const kw = keywords.trim();
-    const url = `https://www.emploi.ma/recherche-jobs-maroc?f%5B0%5D=im_field_offre_metiers%3A31${kw ? `&keywords=${encodeURIComponent(kw)}` : ''}`;
+    const rawKw = /^(software engineer|informatique)$/i.test(keywords.trim()) ? '' : keywords.trim();
+    const urlKw = experienceLevel === 'internship' ? (rawKw ? `stage ${rawKw}` : 'stage') : rawKw;
+    const expFacet = experienceLevel === 'entry' ? '&f%5B1%5D=im_field_offre_niveau_experience%3A68&f%5B2%5D=im_field_offre_niveau_experience%3A69' : '';
+    const url = `https://www.emploi.ma/recherche-jobs-maroc?f%5B0%5D=im_field_offre_metiers%3A31${expFacet}${urlKw ? `&keywords=${encodeURIComponent(urlKw)}` : ''}`;
     const $ = await scraper.fetchHtml(url);
     const jobs = [];
-    const kwLower = kw.toLowerCase();
+    const kwLower = rawKw.toLowerCase();
 
     $('.card-job-detail').each((i, el) => {
       if (jobs.length >= limit) return false;
@@ -32,8 +34,8 @@ async function searchEmploiMa({ keywords = '', experienceLevel = 'all', limit = 
         descriptionSnippet: desc
       });
 
-      if (experienceLevel === 'internship' && job.experienceLevel !== 'Internship') return;
-      if (experienceLevel === 'entry' && !['Entry Level / Junior', 'Internship'].includes(job.experienceLevel)) return;
+      if (experienceLevel === 'internship' && job.experienceLevel !== 'Internship' && !/\b(stage|pfe|stagiaire|intern)\b/i.test(title)) return;
+      if (experienceLevel === 'entry' && !['Entry Level / Junior', 'Entry / Mid', 'Internship'].includes(job.experienceLevel)) return;
       if (experienceLevel === 'senior' && job.experienceLevel !== 'Senior') return;
 
       jobs.push(job);

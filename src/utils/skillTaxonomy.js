@@ -11,40 +11,48 @@ const SKILL_TAXONOMY = {
     'Haskell', 'Lua', 'Assembly', 'MATLAB', 'Groovy', 'Julia'
   ],
   frameworks: [
-    'React', 'React Native', 'Next.js', 'Vue.js', 'Nuxt.js', 'Angular', 'Svelte',
+    'React', 'React Native', 'Next.js', 'Vue.js', 'Nuxt.js', 'Angular', 'Svelte', 'SvelteKit',
     'Node.js', 'Express', 'NestJS', 'Spring Boot', 'Django', 'Flask', 'FastAPI',
-    'Laravel', 'Symfony', 'ASP.NET', '.NET', '.NET Core', 'Ruby on Rails', 'Flutter',
-    'Tailwind CSS', 'Bootstrap', 'Redux', 'Zustand', 'GraphQL', 'gRPC', 'Electron',
-    'Prisma', 'TypeORM', 'Hibernate', 'Sequelize', 'jQuery', 'Chakra UI', 'Material-UI',
-    'Vite', 'Webpack', 'Remix', 'Astro', 'Quarkus', 'Micronaut', 'Fastify', 'Koa'
+    'Laravel', 'Symfony', 'ASP.NET', '.NET', '.NET Core', 'Entity Framework', 'Blazor',
+    'Ruby on Rails', 'Flutter', 'Ionic', 'SwiftUI',
+    'Tailwind CSS', 'Bootstrap', 'Redux', 'Zustand', 'TanStack Query', 'GraphQL', 'gRPC', 'tRPC',
+    'Electron', 'Prisma', 'TypeORM', 'Drizzle', 'Hibernate', 'Sequelize', 'Mongoose',
+    'jQuery', 'Chakra UI', 'Material-UI', 'Shadcn', 'Socket.io', 'WebSocket',
+    'Vite', 'Webpack', 'Remix', 'Astro', 'Quarkus', 'Micronaut', 'Fastify', 'Koa',
+    'J2EE', 'Odoo', 'SAP', 'Salesforce', 'WordPress', 'Drupal', 'Magento', 'Shopify'
   ],
   databases: [
     'PostgreSQL', 'MySQL', 'MongoDB', 'Redis', 'SQLite', 'Oracle Database', 'Microsoft SQL Server',
     'Elasticsearch', 'DynamoDB', 'Cassandra', 'Firebase', 'Supabase', 'Neo4j', 'MariaDB',
-    'CouchDB', 'InfluxDB', 'Snowflake', 'BigQuery', 'ClickHouse', 'CockroachDB'
+    'CouchDB', 'InfluxDB', 'Snowflake', 'BigQuery', 'ClickHouse', 'CockroachDB', 'RabbitMQ'
   ],
   cloudDevOps: [
-    'Docker', 'Kubernetes', 'AWS', 'Amazon Web Services', 'Azure', 'Google Cloud', 'GCP',
+    'Docker', 'Docker Compose', 'Kubernetes', 'OpenShift', 'AWS', 'Amazon Web Services', 'Azure', 'Google Cloud', 'GCP',
     'Linux', 'Ubuntu', 'Debian', 'Git', 'GitHub', 'GitLab', 'Bitbucket', 'GitHub Actions',
     'GitLab CI', 'Jenkins', 'CI/CD', 'Terraform', 'Ansible', 'Nginx', 'Apache', 'Helm',
-    'Prometheus', 'Grafana', 'Serverless', 'Vercel', 'Netlify', 'AWS Lambda', 'Cloudflare',
-    'ArgoCD', 'Datadog', 'Splunk', 'Vagrant', 'CircleCI', 'Travis CI'
+    'Prometheus', 'Grafana', 'ELK', 'Kibana', 'SonarQube', 'Keycloak', 'OAuth2', 'JWT',
+    'Serverless', 'Vercel', 'Netlify', 'AWS Lambda', 'Cloudflare',
+    'ArgoCD', 'Datadog', 'Splunk', 'Vagrant', 'CircleCI', 'Travis CI', 'Jira', 'Figma',
+    'Zendesk', 'Intercom', 'Freshdesk', 'HubSpot', 'Notion', 'Slack', 'Asana', 'Trello', 'Google Workspace', 'Microsoft Excel', 'Google Sheets'
   ],
   aiCyberData: [
     'PyTorch', 'TensorFlow', 'Keras', 'OpenCV', 'Scikit-learn', 'Pandas', 'NumPy',
     'LangChain', 'LlamaIndex', 'RAG', 'LLM', 'Hugging Face', 'Transformers', 'BERT',
-    'NLP', 'Computer Vision', 'Generative AI', 'Deep Learning', 'Machine Learning',
+    'NLP', 'Computer Vision', 'Generative AI', 'Deep Learning', 'Machine Learning', 'MLOps',
+    'Prompt Engineering', 'Data Annotation',
     'OWASP', 'Pentesting', 'Penetration Testing', 'SOC', 'SIEM', 'Wireshark', 'Metasploit',
     'Burp Suite', 'Network Security', 'Cryptography', 'IAM', 'DevSecOps', 'Kali Linux',
     'Ethical Hacking', 'Nmap', 'Snort', 'CISSP', 'CEH', 'Splunk SIEM', 'Data Analytics',
-    'Tableau', 'Power BI', 'Spark', 'Hadoop', 'Kafka', 'Airflow', 'dbt'
+    'Tableau', 'Power BI', 'Spark', 'PySpark', 'Databricks', 'Hadoop', 'Kafka', 'Airflow', 'dbt'
   ],
   engineeringPractices: [
-    'REST API', 'Microservices', 'Clean Architecture', 'Clean Code', 'Design Patterns',
-    'Agile / Scrum', 'Scrum', 'Kanban', 'TDD', 'BDD', 'Unit Testing', 'Integration Testing',
+    'REST API', 'OpenAPI', 'Swagger', 'SOAP', 'Microservices', 'Clean Architecture', 'Clean Code', 'Design Patterns',
+    'Agile / Scrum', 'Scrum', 'Kanban', 'TDD', 'BDD', 'Unit Testing', 'Integration Testing', 'QA Testing',
     'Jest', 'Mocha', 'Cypress', 'Playwright', 'Selenium', 'Code Review', 'Pair Programming',
     'Object-Oriented Programming (OOP)', 'Domain-Driven Design (DDD)', 'Event-Driven Architecture',
-    'Performance Optimization', 'System Design', 'Scalability'
+    'Performance Optimization', 'System Design', 'Scalability',
+    'Customer Support', 'Technical Support', 'Live Chat', 'CRM', 'SaaS', 'Data Entry',
+    'Content Moderation', 'SEO', 'Copywriting', 'Lead Generation', 'B2B Sales', 'Cold Outreach'
   ]
 };
 
@@ -64,7 +72,22 @@ const ALIAS_MAP = {
   'reactnative': 'React Native',
   'nextjs': 'Next.js',
   'next.js': 'Next.js',
-  'next': 'Next.js',
+  'nestjs': 'NestJS',
+  'nest.js': 'NestJS',
+  'expressjs': 'Express',
+  'express.js': 'Express',
+  'tailwind': 'Tailwind CSS',
+  'tailwindcss': 'Tailwind CSS',
+  'docker-compose': 'Docker Compose',
+  'docker compose': 'Docker Compose',
+  'jee': 'J2EE',
+  'jakarta ee': 'J2EE',
+  'ef core': 'Entity Framework',
+  'react query': 'TanStack Query',
+  'oauth': 'OAuth2',
+  'oidc': 'OAuth2',
+  'keycloak': 'Keycloak',
+  'rabbitmq': 'RabbitMQ',
   'vuejs': 'Vue.js',
   'vue.js': 'Vue.js',
   'vue': 'Vue.js',
@@ -166,9 +189,17 @@ function escapeRegex(str) {
 function createSafeRegex(skill) {
   const escaped = escapeRegex(skill);
 
-  // If skill is single letter 'C', prevent matching 'C++' or 'C#'
+  // Single-letter 'C' must be uppercase and not French "c'est", C++, C#, or C.V
   if (skill.toLowerCase() === 'c') {
-    return /(?<![\w])C(?![+#\w])/i;
+    return /(?<![\w'’/.-])C(?![+#\w'’&.])/;
+  }
+  // Single-letter 'R' must be uppercase and not R&D, R.H, or (R) trademark symbol
+  if (skill.toLowerCase() === 'r') {
+    return /(?<![\w/&'.(\-])R(?![\w&'.)\-])/;
+  }
+  // 'Go' language must be capitalized to avoid matching English verb "go"
+  if (skill.toLowerCase() === 'go') {
+    return /(?<![\w])Go(?![\w])/;
   }
   // If skill/alias is 'js', prevent matching inside 'node.js', 'next.js', etc.
   if (skill.toLowerCase() === 'js') {
@@ -221,8 +252,8 @@ function normalizeSkillName(rawName) {
     if (found) return found;
   }
 
-  // Capitalize nicely if not found
-  return rawName.trim().replace(/\b\w/g, c => c.toUpperCase());
+  // Preserve original casing if not in canonical map (avoids breaking French accents like Intégration)
+  return rawName.trim();
 }
 
 /**

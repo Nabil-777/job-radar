@@ -22,7 +22,10 @@ const StandardJobSchema = z.object({
   remote: z.boolean(),
   isRemote: z.boolean(),
   tags: z.array(z.string()),
+  description: z.string().optional(),
   descriptionSnippet: z.string(),
+  detectedTech: z.array(z.string()).optional(),
+  applyEmails: z.array(z.string()).optional(),
   salary: z.string(),
   fingerprint: z.string().min(1)
 });

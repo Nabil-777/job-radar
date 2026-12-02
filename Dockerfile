@@ -19,7 +19,18 @@ COPY package*.json ./
 # Install only production dependencies
 RUN npm ci --omit=dev
 
-# Stage 2: Production Runtime (Lean, Non-Root)
+# Stage 2: Build SvelteKit Frontend
+FROM node:20-slim AS frontend-builder
+
+WORKDIR /app/frontend
+
+COPY frontend/package*.json ./
+RUN npm ci
+
+COPY frontend/ ./
+RUN npm run build
+
+# Stage 3: Production Runtime (Lean, Non-Root)
 FROM node:20-slim AS runner
 
 WORKDIR /app
@@ -36,6 +47,8 @@ RUN mkdir -p /app/data && chown -R node:node /app
 # Copy production node_modules from builder
 COPY --chown=node:node --from=builder /app/node_modules ./node_modules
 COPY --chown=node:node . .
+# Copy compiled frontend build
+COPY --chown=node:node --from=frontend-builder /app/frontend/build ./frontend/build
 
 # Switch to standard non-root user
 USER node

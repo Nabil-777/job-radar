@@ -50,8 +50,9 @@
 
 	const CONTRACTS = [
 		{ id: 'all', label: 'All Contracts' },
+		{ id: 'stage', label: 'Stage / PFE (Internship)' },
+		{ id: 'entry', label: 'Junior / Entry Level' },
 		{ id: 'cdi', label: 'CDI' },
-		{ id: 'stage', label: 'Stage / PFE' },
 		{ id: 'freelance', label: 'Freelance / B2B' }
 	];
 

@@ -4,13 +4,18 @@ const scraper = new BaseScraper('Indeed');
 
 async function searchIndeed({ keywords = 'software engineer', location = '', experienceLevel = 'all', workType = 'all', limit = 15 } = {}) {
   try {
+    const isMa = /morocco|maroc/i.test(location);
     const isRemote = workType === 'remote' || (location && location.toLowerCase().includes('remote'));
-    const jobType = experienceLevel === 'internship' ? 'internship' : (experienceLevel === 'entry' ? 'entry_level' : undefined);
-    const searchTerm = keywords + (experienceLevel === 'internship' && !keywords.includes('intern') ? ' intern' : '');
+    const jobType = experienceLevel === 'internship' && !isMa ? 'internship' : undefined;
+    const kw = isMa && /^software engineer$/i.test(keywords.trim()) ? '' : keywords.trim();
+    const searchTerm = experienceLevel === 'internship'
+      ? (isMa ? `stage OR PFE OR intern ${kw || 'développeur OR informatique'}`.trim() : `${kw || 'software engineer'} intern`)
+      : (experienceLevel === 'entry' && !/junior|entry|débutant/i.test(kw) ? (isMa ? `${kw || 'développeur'} junior OR débutant` : `${kw || 'software engineer'} junior`) : (kw || (isMa ? 'développeur OR software' : 'software engineer')));
 
     const res = await scrapeJobs({
       sites: ['indeed'],
       searchTerm,
+      country: isMa ? 'morocco' : undefined,
       location: isRemote ? 'Remote' : (location === 'Worldwide' ? '' : location),
       isRemote: isRemote ? true : undefined,
       jobType,
@@ -29,7 +34,7 @@ async function searchIndeed({ keywords = 'software engineer', location = '', exp
       salary: item.salary?.min ? `$${item.salary.min.toLocaleString()} - $${item.salary.max?.toLocaleString()} ${item.salary.currency || ''}` : '',
       tags: [item.site || 'indeed'],
       descriptionSnippet: item.description || ''
-    }));
+    })).filter(job => (experienceLevel !== 'internship' || job.experienceLevel === 'Internship' || /\b(stage|pfe|stagiaire|intern|internship)\b/i.test(job.title)) && (experienceLevel !== 'entry' || ['Entry Level / Junior', 'Entry / Mid', 'Internship'].includes(job.experienceLevel)));
   } catch (err) {
     return [];
   }

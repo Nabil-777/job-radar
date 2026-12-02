@@ -3,10 +3,11 @@ const scraper = new BaseScraper('Talent.com (Maroc)');
 
 async function searchTalentMorocco({ keywords = '', experienceLevel = 'all', limit = 20 } = {}) {
   try {
-    const kw = experienceLevel === 'internship' ? (keywords ? `stage ${keywords}` : 'stage informatique') : (keywords || 'informatique');
+    const rawKw = /^software engineer$/i.test(keywords.trim()) ? '' : keywords.trim();
+    const kw = experienceLevel === 'internship' ? (rawKw ? `stage ${rawKw}` : 'stage informatique') : (rawKw || 'informatique');
     const $ = await scraper.fetchHtml(`https://ma.talent.com/jobs?k=${encodeURIComponent(kw)}&l=Morocco`);
     const jobs = [];
-    const kwLower = keywords.toLowerCase().trim();
+    const kwLower = rawKw.toLowerCase();
 
     $('a[aria-label*="Voir plus for"], [class*="JobCard_readMoreLink"]').each((i, el) => {
       if (jobs.length >= limit) return false;
@@ -32,8 +33,8 @@ async function searchTalentMorocco({ keywords = '', experienceLevel = 'all', lim
         tags: ['talent.com', 'maroc']
       });
 
-      if (experienceLevel === 'internship' && job.experienceLevel !== 'Internship') return;
-      if (experienceLevel === 'entry' && !['Entry Level / Junior', 'Internship'].includes(job.experienceLevel)) return;
+      if (experienceLevel === 'internship' && job.experienceLevel !== 'Internship' && !/\b(stage|pfe|stagiaire|intern)\b/i.test(title)) return;
+      if (experienceLevel === 'entry' && !['Entry Level / Junior', 'Entry / Mid', 'Internship'].includes(job.experienceLevel)) return;
       if (experienceLevel === 'senior' && job.experienceLevel !== 'Senior') return;
       jobs.push(job);
     });

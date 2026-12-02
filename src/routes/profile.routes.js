@@ -5,10 +5,10 @@ const { db } = require('../db/database');
 const { extractTextFromPdf } = require('../utils/pdfParser');
 const { parseResumeText, StructuredResumeSchema } = require('../services/cvParserService');
 const { extractSkillsFromText } = require('../services/matchingEngine');
-const { optionalAuth } = require('../middleware/auth.middleware');
+const { authRequired } = require('../middleware/auth.middleware');
 
 const router = express.Router();
-router.use(optionalAuth);
+router.use(authRequired);
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -180,10 +180,11 @@ router.post('/', (req, res) => {
   }
 });
 
-// PUT /api/profile/structured-cv (Save user edits to Structured Resume)
-router.put('/structured-cv', (req, res) => {
+// PUT & POST /api/profile/structured-cv (Save user edits to Structured Resume)
+const handleStructuredCvSave = (req, res) => {
   try {
-    const validated = StructuredResumeSchema.parse(req.body);
+    const rawData = req.body?.structuredCv || req.body;
+    const validated = StructuredResumeSchema.parse(rawData);
     const userId = req.user?.id || 'default';
     const now = new Date().toISOString();
 
@@ -239,7 +240,10 @@ router.put('/structured-cv', (req, res) => {
     }
     res.status(500).json({ success: false, error: err.message });
   }
-});
+};
+
+router.put('/structured-cv', handleStructuredCvSave);
+router.post('/structured-cv', handleStructuredCvSave);
 
 // POST /api/profile/upload-cv (Coordinate-Aware PDF CV Parser & Auto-Extraction)
 router.post('/upload-cv', upload.single('cv'), async (req, res) => {
@@ -314,7 +318,7 @@ router.post('/upload-cv', upload.single('cv'), async (req, res) => {
       structuredCv.basics.headline || 'Software Engineer',
       structuredCv.basics.email || (req.user?.email || ''),
       structuredCv.basics.phone || '',
-      structuredCv.basics.location || 'Morocco',
+      structuredCv.basics.location || '',
       structuredCv.basics.links?.linkedin || '',
       structuredCv.basics.links?.github || '',
       structuredCv.basics.links?.portfolio || '',
@@ -330,6 +334,7 @@ router.post('/upload-cv', upload.single('cv'), async (req, res) => {
       success: true,
       message: 'CV parsed and structured profile generated successfully!',
       structuredCv,
+      skills: finalSkills,
       detectedSkills: finalSkills,
       profile: updated
     });

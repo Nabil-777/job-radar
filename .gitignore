@@ -6,9 +6,17 @@ yarn-error.log*
 Thumbs.db
 *.log
 .env
+.env.*
+!.env.example
 *.db-journal
 *.db-wal
 *.db-shm
+data/*.db
+data/*.sqlite
+data/blocklist.json
+exports/
+frontend/build/
+frontend/.svelte-kit/
 uploads/
 coverage/
 .nyc_output/

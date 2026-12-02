@@ -1,13 +1,12 @@
 const { BaseScraper } = require('./baseScraper');
 const scraper = new BaseScraper('Rekrute');
 
-async function searchRekrute({ keywords = 'informatique', experienceLevel = 'all', limit = 15 } = {}) {
+async function searchRekrute({ keywords = 'informatique', experienceLevel = 'all', limit = 25 } = {}) {
   try {
     let kw = (keywords || '').trim();
-    if (experienceLevel === 'internship') kw = kw ? `stage ${kw}` : 'stage';
-    else if (!kw) kw = 'informatique';
-
-    const $ = await scraper.fetchHtml(`https://www.rekrute.com/offres.html?s=1&p=1&o=1&keyword=${encodeURIComponent(kw)}`);
+    if (/^software engineer$/i.test(kw)) kw = '';
+    const extra = experienceLevel === 'internship' ? `&contractType=5&keyword=${encodeURIComponent(kw ? `stage ${kw}` : 'stage')}` : (experienceLevel === 'entry' ? `&workExperienceId%5B0%5D=2&workExperienceId%5B1%5D=3${kw ? `&keyword=${encodeURIComponent(kw)}` : ''}` : (kw ? `&keyword=${encodeURIComponent(kw)}` : ''));
+    const $ = await scraper.fetchHtml(`https://www.rekrute.com/offres.html?s=1&p=1&o=1&sectorId%5B0%5D=24${extra}`);
     const jobs = [];
 
     $('.post-id').each((i, el) => {
@@ -19,7 +18,7 @@ async function searchRekrute({ keywords = 'informatique', experienceLevel = 'all
       if (!title || !link) return;
       if (!link.startsWith('http')) link = 'https://www.rekrute.com' + link;
 
-      const company = card.find('.info ul li a').first().text().trim() || 'Entreprise Confidentielle (Maroc)';
+      const company = (card.find('img.photo').attr('alt') || card.find('img.photo').attr('title') || card.find('.info ul li a[href*="/recrutement-"]').first().text() || '').trim() || 'Entreprise Confidentielle (Maroc)';
       const location = card.find('.info ul li:contains("Région")').text().replace('Région :', '').trim() ||
                        card.find('.info ul li:contains("Ville")').text().replace('Ville :', '').trim() || 'Casablanca / Maroc';
 
@@ -33,8 +32,8 @@ async function searchRekrute({ keywords = 'informatique', experienceLevel = 'all
         descriptionSnippet: card.find('.text-info').text().trim()
       });
 
-      if (experienceLevel === 'internship' && job.experienceLevel !== 'Internship') return;
-      if (experienceLevel === 'entry' && !['Entry Level / Junior', 'Internship'].includes(job.experienceLevel)) return;
+      if (experienceLevel === 'internship' && job.experienceLevel !== 'Internship' && !/\b(stage|pfe|stagiaire)\b/i.test(title)) return;
+      if (experienceLevel === 'entry' && !['Entry Level / Junior', 'Entry / Mid', 'Internship'].includes(job.experienceLevel)) return;
       if (experienceLevel === 'senior' && job.experienceLevel !== 'Senior') return;
       jobs.push(job);
     });

@@ -7,7 +7,13 @@ if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
-const DB_PATH = path.join(DATA_DIR, 'jobradar.db');
+const DB_PATH = process.env.DB_PATH || path.join(DATA_DIR, 'jobradar.db');
+if (DB_PATH !== ':memory:') {
+  const dir = path.dirname(DB_PATH);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+}
 const db = new Database(DB_PATH, { timeout: 5000 });
 
 // Enable WAL mode and 5000ms busy timeout for high concurrency and zero locking
@@ -23,11 +29,42 @@ function initSchema() {
       email TEXT UNIQUE NOT NULL,
       password_hash TEXT NOT NULL,
       full_name TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'user',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
 
     CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+
+    CREATE TABLE IF NOT EXISTS user_api_keys (
+      user_id TEXT PRIMARY KEY,
+      gemini_api_key_enc TEXT,
+      gemini_model TEXT,
+      groq_api_key_enc TEXT,
+      groq_model TEXT,
+      openai_api_key_enc TEXT,
+      openai_model TEXT,
+      custom_api_key_enc TEXT,
+      custom_base_url TEXT,
+      custom_model TEXT,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS user_sessions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      token_hash TEXT UNIQUE NOT NULL,
+      user_agent TEXT,
+      ip_address TEXT,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      revoked_at TEXT,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_user_sessions_user ON user_sessions(user_id);
+    CREATE INDEX IF NOT EXISTS idx_user_sessions_token_hash ON user_sessions(token_hash);
 
     CREATE TABLE IF NOT EXISTS jobs (
       id TEXT PRIMARY KEY,
@@ -120,9 +157,124 @@ function initSchema() {
       latency_ms INTEGER DEFAULT 0,
       error_message TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS job_intelligence (
+      job_key TEXT PRIMARY KEY,
+      job_id TEXT,
+      company TEXT,
+      url TEXT,
+      full_description TEXT,
+      intel_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_job_intelligence_job_id ON job_intelligence(job_id);
+
+    CREATE TABLE IF NOT EXISTS freelance_accounts (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      platform TEXT NOT NULL,
+      profile_url TEXT,
+      username TEXT,
+      headline TEXT,
+      hourly_rate REAL,
+      currency TEXT DEFAULT 'USD',
+      status TEXT DEFAULT 'connected',
+      oauth_token_enc TEXT,
+      api_environment TEXT DEFAULT 'production',
+      external_user_id TEXT,
+      meta_json TEXT,
+      updated_at TEXT NOT NULL,
+      UNIQUE(user_id, platform)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_freelance_accounts_user ON freelance_accounts(user_id);
+
+    CREATE TABLE IF NOT EXISTS freelance_alert_settings (
+      user_id TEXT PRIMARY KEY,
+      enabled INTEGER DEFAULT 0,
+      telegram_bot_token_enc TEXT,
+      telegram_chat_id TEXT,
+      discord_webhook_url_enc TEXT,
+      keywords_json TEXT,
+      min_match_score INTEGER DEFAULT 60,
+      max_bid_count INTEGER DEFAULT 20,
+      max_age_minutes INTEGER DEFAULT 30,
+      min_budget_usd REAL DEFAULT 50,
+      poll_interval_minutes INTEGER DEFAULT 5,
+      last_checked_at TEXT,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS freelance_sent_alerts (
+      user_id TEXT NOT NULL,
+      project_key TEXT NOT NULL,
+      platform TEXT NOT NULL,
+      title TEXT,
+      url TEXT,
+      sent_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, project_key)
+    );
+
+    CREATE TABLE IF NOT EXISTS freelance_proposals (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      platform TEXT NOT NULL,
+      external_project_id TEXT,
+      external_bid_id TEXT,
+      title TEXT NOT NULL,
+      client_name TEXT,
+      url TEXT,
+      budget_label TEXT,
+      bid_amount REAL,
+      currency TEXT DEFAULT 'USD',
+      delivery_days INTEGER,
+      milestone_pct INTEGER DEFAULT 50,
+      proposal_text TEXT,
+      deal_score INTEGER DEFAULT 0,
+      verdict TEXT DEFAULT 'CONSIDER',
+      status TEXT DEFAULT 'Draft',
+      submitted_via TEXT DEFAULT 'copilot-manual',
+      follow_up_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_freelance_proposals_user ON freelance_proposals(user_id);
+
+    CREATE TABLE IF NOT EXISTS freelance_ingested_leads (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      platform TEXT NOT NULL,
+      title TEXT NOT NULL,
+      description TEXT,
+      url TEXT,
+      budget_label TEXT,
+      budget_usd_min REAL DEFAULT 0,
+      budget_usd_max REAL DEFAULT 0,
+      bid_count INTEGER,
+      payment_verified INTEGER,
+      skills_json TEXT,
+      posted_at TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_freelance_ingested_user ON freelance_ingested_leads(user_id);
   `);
 
-  // Safe migration of existing SQLite tables if user_id column wasn't there
+  // Safe migration of existing SQLite tables if role/user_id columns weren't there
+  try {
+    db.prepare("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'").run();
+  } catch (e) {}
+
+  // Ensure owner account is always promoted to admin (configurable via ADMIN_EMAIL)
+  try {
+    const adminEmail = String(process.env.ADMIN_EMAIL || 'nabilbaghoughi3@gmail.com').trim().toLowerCase();
+    if (adminEmail) {
+      db.prepare("UPDATE users SET role = 'admin' WHERE lower(email) = ? AND role != 'admin'").run(adminEmail);
+    }
+  } catch (e) {}
+
   try {
     db.prepare("ALTER TABLE applications ADD COLUMN user_id TEXT DEFAULT 'default'").run();
   } catch (e) {}

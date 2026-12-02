@@ -3,6 +3,7 @@ const cron = require('node-cron');
 const { db } = require('../db/database');
 const { broadcastJobAlert } = require('../services/notificationService');
 const { shouldIngest, parsePostedDate } = require('../utils/parsePostedDate');
+const { calculateMatchScore } = require('../services/matchingEngine');
 
 let cronTask = null;
 
@@ -53,6 +54,10 @@ function startRadarCron(aggregatorSearchFn) {
           const postedAt = parsedDate ? parsedDate.toISOString() : null;
           const dateStatus = postedAt ? 'parsed' : 'unknown';
 
+          const matchResult = profile ? calculateMatchScore(job, profile) : { matchScore: 70 };
+          const finalMatchScore = job.matchScore !== undefined ? job.matchScore : matchResult.matchScore;
+          job.matchScore = finalMatchScore;
+
           const info = insertJob.run(
             job.id,
             job.id,
@@ -75,14 +80,14 @@ function startRadarCron(aggregatorSearchFn) {
             dateStatus,
             nowIso,
             nowIso,
-            job.matchScore || 70,
+            finalMatchScore,
             1
           );
 
           if (info.changes > 0) {
             count++;
             // High match or stage alert
-            if ((job.matchScore && job.matchScore >= 80) || (job.experienceLevel || '').toLowerCase().includes('intern')) {
+            if (finalMatchScore >= 80 || (job.experienceLevel || '').toLowerCase().includes('intern')) {
               broadcastJobAlert(job);
             }
           }

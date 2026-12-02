@@ -103,3 +103,13 @@ test('TASK 7 (P1): GET /api/health/scrapers exposes health matrix as JSON', asyn
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+test('wrapProvider in aggregator records health metrics on searchJobs invocation', async () => {
+  const { searchJobs } = require('../src/services/aggregator');
+  const { db } = require('../src/db/database');
+  const result = await searchJobs({ domain: 'dev', source: 'arbeitnow', limit: 2, forceRefresh: true });
+  assert.ok(result);
+  const row = db.prepare('SELECT * FROM provider_health WHERE provider_name = ?').get('Arbeitnow');
+  assert.ok(row, 'Provider health record must exist in SQLite for Arbeitnow');
+  assert.equal(row.provider_name, 'Arbeitnow');
+});

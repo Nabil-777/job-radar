@@ -5,7 +5,7 @@ const WT_MAP = { onsite: '1', remote: '2', hybrid: '3' };
 
 async function searchLinkedIn({ keywords = 'software engineer', location = 'Worldwide', experienceLevel = 'all', workType = 'all', limit = 25 } = {}) {
   const jobs = [];
-  const f_E = EXP_MAP[experienceLevel?.toLowerCase()] || '';
+  const f_E = (/morocco|maroc/i.test(location) && /internship|entry/i.test(experienceLevel)) ? '' : (EXP_MAP[experienceLevel?.toLowerCase()] || '');
   const f_WT = WT_MAP[workType?.toLowerCase()] || '';
   const maxPages = Math.ceil(limit / 10);
 
@@ -36,8 +36,8 @@ async function searchLinkedIn({ keywords = 'software engineer', location = 'Worl
           tags: ['linkedin']
         });
 
-        if (experienceLevel === 'internship' && job.experienceLevel !== 'Internship') return;
-        if (experienceLevel === 'entry' && !['Entry Level / Junior', 'Internship'].includes(job.experienceLevel)) return;
+        if (experienceLevel === 'internship' && job.experienceLevel !== 'Internship' && !/\b(stage|pfe|stagiaire|intern)\b/i.test(job.title)) return;
+        if (experienceLevel === 'entry' && !['Entry Level / Junior', 'Entry / Mid', 'Internship'].includes(job.experienceLevel)) return;
         if (experienceLevel === 'senior' && job.experienceLevel !== 'Senior') return;
         jobs.push(job);
       });

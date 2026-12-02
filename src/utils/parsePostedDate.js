@@ -136,8 +136,8 @@ function parsePostedDate(raw, nowRef = Date.now()) {
     return new Date(now - 86400e3);
   }
 
-  // Format DD/MM/YYYY or DD-MM-YYYY (European / Moroccan formats e.g. "20/10/2022")
-  const euMatch = s.match(/^(\d{1,2})[\/\.-](\d{1,2})[\/\.-](\d{4})$/);
+  // Format DD/MM/YYYY or DD-MM-YYYY (standalone OR French job-board prefixes like Rekrute "Publication : du 19/11/2026 au 19/01/2027")
+  const euMatch = s.match(/(?:^|\b(?:du|le|publi[eé]e?\s*(?:le)?|post[eé]e?\s*(?:le)?)\s*:?\s*)(\d{1,2})[\/\.-](\d{1,2})[\/\.-](\d{4})\b/);
   if (euMatch) {
     const day = Number(euMatch[1]);
     const month = Number(euMatch[2]) - 1;

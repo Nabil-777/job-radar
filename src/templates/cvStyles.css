@@ -1,234 +1,506 @@
 /* ==============================================================================
-   JobRadar v2.0 — Print-Grade A4 Resume Stylesheet
-   Strict A4 Geometry (210mm × 297mm), Vector Selectable Text & ATS Compliance
+   JobRadar — Print-grade A4 resume stylesheet (SaaS Studio Edition)
+   Supports 6 templates + real-time CSS variables (--cv-accent, --cv-font-size,
+   --cv-line-height, --cv-section-gap, --cv-pad-v, --cv-pad-h, --cv-font-family).
+   Immune to host app CSS (Tailwind Preflight, dark themes).
    ============================================================================== */
 
+/* Zero page margins suppress browser-injected headers/footers (URL, timestamp, 1/1) in Save-to-PDF */
 @page {
   size: A4 portrait;
-  margin: 12mm 14mm;
-}
-
-.cv-a4-sheet {
-  width: 210mm;
-  min-height: 297mm;
-  padding: 12mm 14mm;
-  background: #FFFFFF;
-  color: #0F172A;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  font-size: 9.5pt;
-  line-height: 1.38;
-  box-sizing: border-box;
-  overflow: hidden;
-  margin: 0 auto;
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
-  position: relative;
-}
-
-/* Template 1: Jake's ATS Standard */
-.cv-template-jake .cv-header {
-  text-align: center;
-  border-bottom: 1.5px solid #0F172A;
-  padding-bottom: 6pt;
-  margin-bottom: 8pt;
-}
-
-.cv-template-jake .cv-name {
-  font-size: 19pt;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: #0F172A;
-  margin: 0 0 2pt 0;
-  text-transform: uppercase;
-}
-
-.cv-template-jake .cv-headline {
-  font-size: 10pt;
-  font-weight: 600;
-  color: #334155;
-  margin: 0 0 4pt 0;
-}
-
-.cv-template-jake .cv-contact-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8pt;
-  font-size: 8.5pt;
-  color: #475569;
-}
-
-.cv-template-jake .cv-section-title {
-  font-size: 10pt;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #0F172A;
-  border-bottom: 1px solid #CBD5E1;
-  padding-bottom: 2pt;
-  margin: 8pt 0 5pt 0;
-}
-
-.cv-template-jake .cv-entry {
-  margin-bottom: 6pt;
-  page-break-inside: avoid;
-}
-
-.cv-template-jake .cv-entry-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  font-weight: 600;
-  font-size: 9.5pt;
-  color: #0F172A;
-}
-
-.cv-template-jake .cv-entry-sub {
-  display: flex;
-  justify-content: space-between;
-  font-size: 8.8pt;
-  font-style: italic;
-  color: #475569;
-  margin-bottom: 2pt;
-}
-
-.cv-template-jake .cv-bullets {
-  margin: 2pt 0 0 0;
-  padding-left: 13pt;
-}
-
-.cv-template-jake .cv-bullets li {
-  margin-bottom: 1.5pt;
-  text-align: justify;
-}
-
-.cv-template-jake .cv-skill-grid {
-  display: grid;
-  grid-template-columns: 125pt 1fr;
-  row-gap: 2.5pt;
-  font-size: 9pt;
-}
-
-.cv-template-jake .cv-skill-cat {
-  font-weight: 600;
-  color: #0F172A;
-}
-
-/* Template 2: Morocco Grande École & ESN Executive */
-.cv-template-morocco {
-  border-top: 5px solid #1E3A8A;
-}
-
-.cv-template-morocco .cv-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-bottom: 1.5px solid #1E3A8A;
-  padding-bottom: 8pt;
-  margin-bottom: 9pt;
-}
-
-.cv-template-morocco .cv-name {
-  font-size: 18pt;
-  font-weight: 700;
-  color: #1E3A8A;
   margin: 0;
 }
 
-.cv-template-morocco .cv-badge-pill {
-  display: inline-block;
-  background: #EFF6FF;
-  border: 1px solid #BFDBFE;
-  color: #1E40AF;
-  font-size: 8.5pt;
-  font-weight: 600;
-  padding: 3pt 8pt;
-  border-radius: 999px;
+.cv-a4-sheet {
+  flex: none;
+  width: 210mm;
+  min-height: 297mm;
+  padding: var(--cv-pad-v, 9.5mm) var(--cv-pad-h, 12.5mm);
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+  font-family: var(--cv-font-family, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif);
+  font-size: var(--cv-font-size, 8.85pt);
+  line-height: var(--cv-line-height, 1.33);
+  box-sizing: border-box;
+  margin: 0 auto;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+  border: 1px solid #E2E8F0;
+  position: relative;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
 }
 
-.cv-template-morocco .cv-section-title {
-  font-size: 10pt;
+.cv-a4-sheet *, .cv-a4-sheet *::before, .cv-a4-sheet *::after {
+  box-sizing: border-box;
+}
+.cv-a4-sheet h1, .cv-a4-sheet p {
+  margin: 0;
+  padding: 0;
+}
+.cv-a4-sheet a {
+  color: inherit;
+  text-decoration: none;
+}
+.cv-a4-sheet:focus, .cv-a4-sheet [contenteditable]:focus {
+  outline: none;
+}
+
+/* ---- Header ---- */
+.cv-a4-sheet .cv-name {
+  font-size: 17.5pt;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0 0 1.5pt 0;
+  line-height: 1.12;
+  color: #0F172A;
+}
+.cv-a4-sheet .cv-headline {
+  font-size: 9.8pt;
+  font-weight: 600;
+  color: var(--cv-accent, #334155);
+  margin: 0 0 3.5pt 0;
+  line-height: 1.2;
+}
+.cv-a4-sheet .cv-contact-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.5pt 5pt;
+  font-size: 8.05pt;
+  line-height: 1.3;
+  color: #475569;
+}
+.cv-a4-sheet .cv-contact-item {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.cv-a4-sheet .cv-contact-item + .cv-contact-item::before {
+  content: '|';
+  margin-right: 5pt;
+  color: #CBD5E1;
+  font-weight: 400;
+}
+
+/* ---- Sections ---- */
+.cv-a4-sheet .cv-sections-container {
+  display: flex;
+  flex-direction: column;
+}
+.cv-a4-sheet .cv-section {
+  margin-top: var(--cv-section-gap, 6.5pt);
+}
+.cv-a4-sheet .cv-section-title {
+  font-size: 9.2pt;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #1E3A8A;
-  border-bottom: 1px solid #DBEAFE;
-  padding-bottom: 2pt;
-  margin: 8pt 0 5pt 0;
+  letter-spacing: 0.06em;
+  color: var(--cv-accent, #0F172A);
+  border-bottom: 0.8pt solid #94A3B8;
+  padding-bottom: 1.5pt;
+  margin: 0 0 4pt 0;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+.cv-a4-sheet .cv-summary {
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+  color: #1E293B;
+  text-align: left;
 }
 
-.cv-template-morocco .cv-entry-header {
+/* ---- Entries (experience / projects / education) ---- */
+.cv-a4-sheet .cv-entry {
+  margin-bottom: 5pt;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.cv-a4-sheet .cv-entry:last-child {
+  margin-bottom: 0;
+}
+.cv-a4-sheet .cv-entry-header {
   display: flex;
   justify-content: space-between;
-  font-size: 9.5pt;
-  font-weight: 600;
+  align-items: baseline;
+  gap: 8pt;
+  font-weight: 700;
+  font-size: 1.03em;
+  line-height: 1.25;
   color: #0F172A;
 }
-
-.cv-template-morocco .cv-bullets li {
-  margin-bottom: 2pt;
+.cv-a4-sheet .cv-entry-title {
+  min-width: 0;
+}
+.cv-a4-sheet .cv-entry-company,
+.cv-a4-sheet .cv-entry-degree {
+  font-weight: 600;
+  font-style: italic;
+  color: #334155;
+}
+.cv-a4-sheet .cv-entry-contract {
+  font-style: italic;
+  color: #64748B;
+}
+.cv-a4-sheet .cv-stack {
+  font-weight: 500;
+  font-style: italic;
+  color: #475569;
+  font-size: 0.94em;
+}
+.cv-a4-sheet .cv-entry-dates {
+  flex: none;
+  font-weight: 500;
+  font-size: 0.93em;
+  color: #475569;
+  white-space: nowrap;
+}
+.cv-a4-sheet .cv-entry-sub {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8pt;
+  font-size: 0.95em;
+  line-height: 1.25;
+  color: #475569;
+  margin: 0.5pt 0 1.5pt 0;
+}
+.cv-a4-sheet .cv-entry-sub-right {
+  flex: none;
+  font-style: italic;
+  color: #64748B;
+  white-space: nowrap;
 }
 
-/* Template 3: Modern Split (Two-Column) */
-.cv-template-split .cv-header {
-  border-bottom: 1.5px solid #0F172A;
-  padding-bottom: 8pt;
-  margin-bottom: 10pt;
+/* Explicitly restore disc bullets regardless of Tailwind CSS Preflight */
+.cv-a4-sheet ul.cv-bullets {
+  list-style: disc outside !important;
+  list-style-type: disc !important;
+  margin: 1.5pt 0 0 0 !important;
+  padding-left: 12.5pt !important;
+}
+.cv-a4-sheet ul.cv-bullets li {
+  display: list-item !important;
+  margin-bottom: 1.2pt !important;
+  padding-left: 1pt !important;
+  line-height: inherit;
+}
+.cv-a4-sheet ul.cv-bullets li::marker {
+  color: var(--cv-accent, #334155);
+  font-size: 0.85em;
 }
 
-.cv-template-split .cv-name {
-  font-size: 18pt;
+/* ---- Skills ---- */
+.cv-a4-sheet .cv-skill-grid {
+  display: block;
+  font-size: 0.96em;
+  line-height: inherit;
+}
+.cv-a4-sheet .cv-skill-row {
+  display: block;
+  margin-bottom: 1.6pt;
+}
+.cv-a4-sheet .cv-skill-cat {
   font-weight: 700;
   color: #0F172A;
 }
-
-.cv-template-split .cv-columns-wrap {
-  display: grid;
-  grid-template-columns: 66% 31%;
-  gap: 3%;
+.cv-a4-sheet .cv-skill-items {
+  color: #1E293B;
+}
+.cv-a4-sheet .cv-keyword-match {
+  font-weight: 400;
+  color: #1E293B;
 }
 
-.cv-template-split .cv-col-sidebar {
-  border-left: 1px solid #E2E8F0;
-  padding-left: 10pt;
+/* ---- Spoken languages ---- */
+.cv-a4-sheet .cv-langs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2pt 16pt;
+  font-size: 0.96em;
+  color: #1E293B;
 }
 
-.cv-keyword-match {
+/* ==============================================================================
+   Template 1: Jake's ATS (Classic LaTeX / Silicon Valley SWE Standard)
+   ============================================================================== */
+.cv-template-jake {
+  font-family: var(--cv-font-family, 'Georgia', 'Liberation Serif', 'Nimbus Roman', 'Times New Roman', serif);
+  font-size: var(--cv-font-size, 8.95pt);
+  line-height: var(--cv-line-height, 1.31);
+}
+.cv-template-jake .cv-header {
+  text-align: center;
+  border-bottom: 1.2pt solid var(--cv-accent, #0F172A);
+  padding-bottom: 5pt;
+}
+.cv-template-jake .cv-name {
+  font-size: 18pt;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.cv-template-jake .cv-headline {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 9.2pt;
   font-weight: 600;
-  color: #0F172A;
-  text-decoration: underline;
-  text-decoration-color: #6366F1;
-  text-underline-offset: 2px;
+  color: var(--cv-accent, #334155);
+  margin-bottom: 3pt;
+}
+.cv-template-jake .cv-contact-row {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  justify-content: center;
+  font-size: 7.95pt;
+}
+.cv-template-jake .cv-section-title {
+  font-size: 9.4pt;
+  letter-spacing: 0.07em;
+  border-bottom: 0.75pt solid var(--cv-accent, #0F172A);
+  color: var(--cv-accent, #0F172A);
+}
+.cv-template-jake .cv-entry-dates,
+.cv-template-jake .cv-entry-sub-right {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
-/* True Vector Print Media */
+/* ==============================================================================
+   Template 2: Morocco PFE / ESN Executive (Structured Sans-Serif)
+   ============================================================================== */
+.cv-template-morocco {
+  border-top: 4.5px solid var(--cv-accent, #1E3A8A);
+}
+.cv-template-morocco .cv-header {
+  display: block;
+  border-bottom: 1.25pt solid var(--cv-accent, #1E3A8A);
+  padding-bottom: 6pt;
+}
+.cv-template-morocco .cv-header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10pt;
+}
+.cv-template-morocco .cv-name {
+  color: var(--cv-accent, #1E3A8A);
+  font-size: 17.5pt;
+}
+.cv-template-morocco .cv-headline {
+  color: var(--cv-accent, #1D4ED8);
+  opacity: 0.9;
+}
+.cv-template-morocco .cv-section-title {
+  color: var(--cv-accent, #1E3A8A);
+  border-bottom: 0.9pt solid color-mix(in srgb, var(--cv-accent, #1E3A8A) 35%, #FFFFFF);
+}
+.cv-template-morocco .cv-badge-pill {
+  flex: none;
+  background: color-mix(in srgb, var(--cv-accent, #1E3A8A) 9%, #FFFFFF);
+  border: 1px solid color-mix(in srgb, var(--cv-accent, #1E3A8A) 30%, #FFFFFF);
+  color: var(--cv-accent, #1E40AF);
+  font-size: 8pt;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 2.5pt 8pt;
+  border-radius: 999px;
+}
+.cv-template-morocco .cv-skill-grid {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: 10pt;
+  row-gap: 1.8pt;
+}
+.cv-template-morocco .cv-skill-row {
+  display: contents;
+}
+
+/* ==============================================================================
+   Template 3: Modern Split (Full-height Two Columns)
+   ============================================================================== */
+.cv-template-split {
+  display: flex;
+  flex-direction: column;
+}
+.cv-template-split .cv-header {
+  border-bottom: 1.25pt solid var(--cv-accent, #0F172A);
+  padding-bottom: 6pt;
+}
+.cv-template-split .cv-headline {
+  color: var(--cv-accent, #4338CA);
+}
+.cv-template-split .cv-section-title {
+  color: var(--cv-accent, #0F172A);
+  border-bottom-color: color-mix(in srgb, var(--cv-accent, #4338CA) 30%, #CBD5E1);
+}
+.cv-template-split .cv-columns-wrap {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 65.5%) minmax(0, 32%);
+  gap: 2.5%;
+  margin-top: 4pt;
+  align-items: stretch;
+}
+.cv-template-split .cv-col-sidebar {
+  background: #F8FAFC;
+  border-left: 1px solid #E2E8F0;
+  padding: 4pt 8pt 8pt 9pt;
+  border-radius: 3px;
+}
+.cv-template-split .cv-col-sidebar .cv-section:first-child {
+  margin-top: 2pt;
+}
+.cv-template-split .cv-col-sidebar .cv-section-title {
+  color: var(--cv-accent, #3730A3);
+  border-bottom-color: color-mix(in srgb, var(--cv-accent, #4338CA) 28%, #FFFFFF);
+  font-size: 8.6pt;
+}
+.cv-template-split .cv-col-sidebar .cv-skill-grid {
+  font-size: 8.2pt;
+  line-height: 1.3;
+}
+.cv-template-split .cv-col-sidebar .cv-skill-row {
+  margin-bottom: 4pt;
+}
+.cv-template-split .cv-col-sidebar .cv-skill-cat {
+  display: block;
+  margin-bottom: 0.5pt;
+}
+.cv-template-split .cv-col-sidebar .cv-entry-header,
+.cv-template-split .cv-col-sidebar .cv-entry-sub {
+  flex-direction: column;
+  gap: 0.5pt;
+}
+.cv-template-split .cv-col-sidebar .cv-langs {
+  flex-direction: column;
+  gap: 2pt;
+  font-size: 8.25pt;
+}
+
+/* ==============================================================================
+   Template 4: Timeline Pro (Inspired by magic-resume timeline template)
+   ============================================================================== */
+.cv-template-timeline .cv-header {
+  border-bottom: 1.5pt solid #E2E8F0;
+  padding-bottom: 6pt;
+  margin-bottom: 2pt;
+}
+.cv-template-timeline .cv-headline {
+  color: var(--cv-accent, #0F766E);
+}
+.cv-template-timeline .cv-section {
+  position: relative;
+  padding-left: 14pt;
+  border-left: 1.5pt solid #E2E8F0;
+  margin-left: 4pt;
+}
+.cv-template-timeline .cv-section::before {
+  content: '';
+  position: absolute;
+  left: -4.25pt;
+  top: 2.5pt;
+  width: 7pt;
+  height: 7pt;
+  border-radius: 999px;
+  background: var(--cv-accent, #0F766E);
+  border: 1.5pt solid #FFFFFF;
+}
+.cv-template-timeline .cv-section-title {
+  color: var(--cv-accent, #0F766E);
+  border-bottom: none;
+  font-size: 9.6pt;
+  margin-bottom: 3pt;
+  padding-bottom: 0;
+}
+
+/* ==============================================================================
+   Template 5: Swiss Bauhaus (Inspired by magic-resume swiss template)
+   ============================================================================== */
+.cv-template-swiss .cv-header {
+  border-left: 5pt solid var(--cv-accent, #DC2626);
+  padding-left: 10pt;
+  padding-bottom: 4pt;
+  margin-bottom: 2pt;
+}
+.cv-template-swiss .cv-name {
+  font-size: 18.5pt;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.cv-template-swiss .cv-headline {
+  color: var(--cv-accent, #DC2626);
+  font-weight: 700;
+}
+.cv-template-swiss .cv-section-title {
+  display: flex;
+  align-items: center;
+  gap: 6pt;
+  font-size: 9.4pt;
+  font-weight: 800;
+  color: #0F172A;
+  border-bottom: 0.75pt solid #E2E8F0;
+  padding-bottom: 2.5pt;
+}
+.cv-template-swiss .cv-section-title::before {
+  content: '';
+  display: inline-block;
+  width: 4.5pt;
+  height: 10.5pt;
+  border-radius: 1pt;
+  background: var(--cv-accent, #DC2626);
+  flex: none;
+}
+
+/* ==============================================================================
+   Template 6: Minimalist Zen (Inspired by magic-resume minimalist template)
+   ============================================================================== */
+.cv-template-minimalist .cv-header {
+  padding-bottom: 6pt;
+  border-bottom: 0.75pt solid #E2E8F0;
+}
+.cv-template-minimalist .cv-name {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.cv-template-minimalist .cv-headline {
+  color: #475569;
+  font-weight: 500;
+}
+.cv-template-minimalist .cv-section-title {
+  color: var(--cv-accent, #334155);
+  border-bottom: none;
+  font-size: 8.6pt;
+  letter-spacing: 0.14em;
+  margin-bottom: 3pt;
+  padding-bottom: 0;
+}
+
+/* ==============================================================================
+   Print / PDF export: exact A4 vector sheet with zero browser headers/footers
+   ============================================================================== */
 @media print {
   html, body {
+    width: 210mm !important;
     margin: 0 !important;
     padding: 0 !important;
     background: #FFFFFF !important;
     color: #0F172A !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
-
-  body * {
-    visibility: hidden;
-  }
-
-  .cv-a4-sheet, .cv-a4-sheet * {
-    visibility: visible !important;
-  }
-
+  body * { visibility: hidden; }
+  .cv-a4-sheet, .cv-a4-sheet * { visibility: visible !important; }
   .cv-a4-sheet {
     position: absolute !important;
     left: 0 !important;
     top: 0 !important;
     width: 210mm !important;
-    min-height: 297mm !important;
-    max-height: 297mm !important;
+    min-height: 0 !important;
     margin: 0 !important;
-    padding: 12mm 14mm !important;
+    padding: var(--cv-pad-v, 9.5mm) var(--cv-pad-h, 12.5mm) !important;
+    box-sizing: border-box !important;
     box-shadow: none !important;
     border: none !important;
-    page-break-after: avoid !important;
-    overflow: hidden !important;
+    overflow: visible !important;
+  }
+  .cv-template-morocco {
+    border-top: 4.5px solid var(--cv-accent, #1E3A8A) !important;
   }
 }

@@ -29,8 +29,8 @@ async function searchWeTech({ keywords = '', experienceLevel = 'all', limit = 15
         tags: ['wetech', 'maroc', 'tech']
       });
 
-      if (experienceLevel === 'internship' && job.experienceLevel !== 'Internship') return;
-      if (experienceLevel === 'entry' && !['Entry Level / Junior', 'Internship'].includes(job.experienceLevel)) return;
+      if (experienceLevel === 'internship' && job.experienceLevel !== 'Internship' && !/\b(stage|pfe|stagiaire|intern)\b/i.test(title)) return;
+      if (experienceLevel === 'entry' && !['Entry Level / Junior', 'Entry / Mid', 'Internship'].includes(job.experienceLevel)) return;
       if (experienceLevel === 'senior' && job.experienceLevel !== 'Senior') return;
 
       jobs.push(job);

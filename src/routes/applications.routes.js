@@ -1,11 +1,26 @@
 const express = require('express');
 const { z } = require('zod');
 const { db } = require('../db/database');
-const { optionalAuth } = require('../middleware/auth.middleware');
+const { authRequired } = require('../middleware/auth.middleware');
 
 const router = express.Router();
 
-router.use(optionalAuth);
+router.use(authRequired);
+
+function normalizeStatus(statusOrStage) {
+  if (!statusOrStage) return 'Saved';
+  const s = String(statusOrStage).toLowerCase().trim();
+  if (s === 'saved') return 'Saved';
+  if (s === 'applied') return 'Applied';
+  if (s.includes('tech') || s.includes('screen')) return 'Technical_Test';
+  if (s.includes('interv')) return 'Interview';
+  if (s.includes('offer')) return 'Offer';
+  if (s.includes('reject')) return 'Rejected';
+  if (['Saved', 'Applied', 'Technical_Test', 'Interview', 'Offer', 'Rejected'].includes(statusOrStage)) {
+    return statusOrStage;
+  }
+  return 'Saved';
+}
 
 const applicationSchema = z.object({
   id: z.string().optional(),
@@ -13,11 +28,13 @@ const applicationSchema = z.object({
   jobId: z.string().optional(),
   title: z.string().optional(),
   job_title: z.string().optional(),
+  role: z.string().optional(),
   company: z.string().min(1, 'Company is required'),
   location: z.string().optional(),
   url: z.string().optional().default(''),
   source: z.string().optional(),
-  status: z.enum(['Saved', 'Applied', 'Technical_Test', 'Interview', 'Offer', 'Rejected']).optional(),
+  status: z.string().optional(),
+  stage: z.string().optional(),
   notes: z.string().optional(),
   applied_at: z.string().optional(),
   follow_up_at: z.string().optional(),
@@ -38,11 +55,13 @@ router.get('/', (req, res) => {
       id: a.id,
       jobId: a.job_id,
       title: a.job_title,
+      role: a.job_title,
       company: a.company,
       location: a.location,
       url: a.url,
       source: a.source,
       status: a.status,
+      stage: a.status.toLowerCase(),
       notes: a.notes,
       appliedAt: a.applied_at,
       followUpAt: a.follow_up_at,
@@ -61,9 +80,10 @@ router.post('/', (req, res) => {
   try {
     const validated = applicationSchema.parse(req.body);
     const id = validated.id || `app-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const jobTitle = validated.job_title || validated.title || 'Untitled Role';
+    const jobTitle = validated.job_title || validated.title || validated.role || 'Untitled Role';
     const now = new Date().toISOString();
     const userId = req.user?.id || 'default';
+    const finalStatus = normalizeStatus(validated.status || validated.stage);
 
     const insert = db.prepare(`
       INSERT INTO applications (
@@ -80,9 +100,9 @@ router.post('/', (req, res) => {
       validated.location || 'Morocco / Remote',
       validated.url,
       validated.source || 'Direct',
-      validated.status || 'Saved',
+      finalStatus,
       validated.notes || '',
-      validated.applied_at || (validated.status === 'Applied' ? now : null),
+      validated.applied_at || (finalStatus === 'Applied' ? now : null),
       validated.follow_up_at || null,
       validated.cover_letter || null,
       now,
@@ -95,11 +115,13 @@ router.post('/', (req, res) => {
       application: {
         id: created.id,
         title: created.job_title,
+        role: created.job_title,
         company: created.company,
         location: created.location,
         url: created.url,
         source: created.source,
         status: created.status,
+        stage: created.status.toLowerCase(),
         notes: created.notes,
         dateAdded: created.created_at,
         dateApplied: created.applied_at,
@@ -114,20 +136,76 @@ router.post('/', (req, res) => {
   }
 });
 
-// PATCH /api/applications/:id
-router.patch('/:id', (req, res) => {
+// PUT & PATCH /api/applications/:id/stage (Frontend Kanban stage transitions)
+const handleStageUpdate = (req, res) => {
   try {
     const { id } = req.params;
-    const existing = db.prepare('SELECT * FROM applications WHERE id = ?').get(id);
+    const userId = req.user?.id || 'default';
+    const existing = db.prepare(`
+      SELECT * FROM applications 
+      WHERE id = ? AND (user_id = ? OR (user_id = 'default' AND ? = 'default'))
+    `).get(id, userId, userId);
     if (!existing) {
       return res.status(404).json({ success: false, error: 'Application not found' });
     }
 
-    const { status, notes, follow_up_at, applied_at, cover_letter } = req.body;
+    const rawStage = req.body.stage || req.body.status;
+    const newStatus = normalizeStatus(rawStage);
     const now = new Date().toISOString();
+    let newAppliedAt = existing.applied_at;
+    if (newStatus === 'Applied' && !existing.applied_at) {
+      newAppliedAt = now;
+    }
+
+    db.prepare(`
+      UPDATE applications SET
+        status = ?,
+        applied_at = ?,
+        updated_at = ?
+      WHERE id = ?
+    `).run(newStatus, newAppliedAt || null, now, id);
+
+    const updated = db.prepare('SELECT * FROM applications WHERE id = ?').get(id);
+    res.json({
+      success: true,
+      application: {
+        id: updated.id,
+        title: updated.job_title,
+        role: updated.job_title,
+        company: updated.company,
+        status: updated.status,
+        stage: updated.status.toLowerCase(),
+        updatedAt: updated.updated_at
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+router.put('/:id/stage', handleStageUpdate);
+router.patch('/:id/stage', handleStageUpdate);
+
+// PATCH /api/applications/:id
+router.patch('/:id', (req, res) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user?.id || 'default';
+    const existing = db.prepare(`
+      SELECT * FROM applications 
+      WHERE id = ? AND (user_id = ? OR (user_id = 'default' AND ? = 'default'))
+    `).get(id, userId, userId);
+    if (!existing) {
+      return res.status(404).json({ success: false, error: 'Application not found' });
+    }
+
+    const { status, stage, notes, follow_up_at, applied_at, cover_letter } = req.body;
+    const now = new Date().toISOString();
+    const rawStatus = status || stage;
+    const normalizedStatus = rawStatus ? normalizeStatus(rawStatus) : existing.status;
 
     let newAppliedAt = existing.applied_at;
-    if (status === 'Applied' && !existing.applied_at) {
+    if (normalizedStatus === 'Applied' && !existing.applied_at) {
       newAppliedAt = now;
     } else if (applied_at !== undefined) {
       newAppliedAt = applied_at;
@@ -143,7 +221,7 @@ router.patch('/:id', (req, res) => {
         updated_at = ?
       WHERE id = ?
     `).run(
-      status || null,
+      normalizedStatus || null,
       notes !== undefined ? notes : null,
       follow_up_at !== undefined ? follow_up_at : null,
       newAppliedAt || null,
@@ -163,7 +241,11 @@ router.patch('/:id', (req, res) => {
 router.delete('/:id', (req, res) => {
   try {
     const { id } = req.params;
-    const result = db.prepare('DELETE FROM applications WHERE id = ?').run(id);
+    const userId = req.user?.id || 'default';
+    const result = db.prepare(`
+      DELETE FROM applications 
+      WHERE id = ? AND (user_id = ? OR (user_id = 'default' AND ? = 'default'))
+    `).run(id, userId, userId);
     if (result.changes === 0) {
       return res.status(404).json({ success: false, error: 'Application not found' });
     }

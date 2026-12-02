@@ -15,7 +15,8 @@ const SUSPICIOUS_PATTERNS = [
   /Ignore previous instructions/i,
   /SYSTEM PROMPT/i,
   /You are an expert tech career coach/i,
-  /You are a world-class executive tech resume writer/i
+  /You are a world-class executive tech resume writer/i,
+  /You are a fact-preserving ATS resume tailoring engine/i
 ];
 
 /**

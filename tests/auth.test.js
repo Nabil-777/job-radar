@@ -10,9 +10,11 @@ const bcrypt = require('bcryptjs');
 const { db } = require('../src/db/database');
 const { signUserToken } = require('../src/middleware/auth.middleware');
 
-test('users table exists in SQLite', () => {
-  const table = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='users'").get();
-  assert.ok(table, 'users table must exist');
+test('users and user_sessions tables exist in SQLite', () => {
+  const usersTable = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='users'").get();
+  assert.ok(usersTable, 'users table must exist');
+  const sessionsTable = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='user_sessions'").get();
+  assert.ok(sessionsTable, 'user_sessions table must exist');
 });
 
 test('bcrypt hashing and verification works', async () => {

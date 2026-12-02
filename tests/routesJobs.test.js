@@ -42,6 +42,34 @@ describe('Integration: /api/jobs & system routes', () => {
     assert.ok(res.body.matrix);
   });
 
+  it('GET /api/jobs?contract=stage - returns only internship / stage roles', async () => {
+    const res = await request(app).get('/api/jobs?contract=stage&limit=10');
+    assert.equal(res.status, 200);
+    assert.equal(res.body.success, true);
+    assert.ok(Array.isArray(res.body.jobs));
+    for (const job of res.body.jobs) {
+      assert.ok(job.contract, 'job must have contract property');
+      assert.ok(
+        job.contract.toLowerCase().includes('stage') ||
+        job.contract.toLowerCase().includes('pfe') ||
+        (job.title && job.title.toLowerCase().includes('intern')),
+        `Expected job contract to be stage/pfe or title to have intern: ${job.contract} - ${job.title}`
+      );
+    }
+  });
+
+  it('GET /api/jobs?contract=cdi - returns only CDI roles without stage keywords', async () => {
+    const res = await request(app).get('/api/jobs?contract=cdi&limit=10');
+    assert.equal(res.status, 200);
+    assert.equal(res.body.success, true);
+    assert.ok(Array.isArray(res.body.jobs));
+    for (const job of res.body.jobs) {
+      assert.ok(job.contract, 'job must have contract property');
+      const c = job.contract.toLowerCase();
+      assert.ok(!c.includes('stage') && !c.includes('pfe'), `CDI filter must not include stage roles: ${job.contract}`);
+    }
+  });
+
   it('GET /api/presets - returns domain presets map', async () => {
     const res = await request(app).get('/api/presets');
     assert.equal(res.status, 200);

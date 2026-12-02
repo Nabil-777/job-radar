@@ -22,6 +22,7 @@ runMigration();
 const { searchJobs, DOMAIN_PRESETS } = require('./src/services/aggregator');
 const { scraperHealthService } = require('./src/services/scraperHealthService');
 const { startRadarCron } = require('./src/jobs/radarCron');
+const { startFreelanceAlertCron } = require('./src/jobs/freelanceAlertCron');
 
 // Middleware
 const { requestIdMiddleware, errorHandler } = require('./src/middleware/error.middleware');
@@ -33,6 +34,8 @@ const applicationsRoutes = require('./src/routes/applications.routes');
 const profileRoutes = require('./src/routes/profile.routes');
 const providersRoutes = require('./src/routes/providers.routes');
 const aiRoutes = require('./src/routes/ai.routes');
+const freelanceRoutes = require('./src/routes/freelance.routes');
+const adminRoutes = require('./src/routes/admin.routes');
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -79,26 +82,28 @@ const globalLimiter = rateLimit({
   message: { error: 'Too many requests, please try again later.' }
 });
 
-// 2. Strict Auth Limiter (10 req / 15 min per IP)
+// 2. Strict Auth Limiter (brute-force protection on credential endpoints only)
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 10,
+  max: process.env.NODE_ENV === 'production' ? 15 : 60,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many authentication attempts, please try again later.' }
 });
 
-// 3. AI Generation Limiter (20 req / hour per IP)
+// 3. AI Generation Limiter (40 req/hr prod, 120 req/hr local dev)
 const aiLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  max: 20,
+  max: process.env.NODE_ENV === 'production' ? 40 : 120,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many AI generation requests, please try again later.' }
 });
 
 app.use('/api/', globalLimiter);
-app.use('/api/auth/', authLimiter);
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/signup', authLimiter);
+app.use('/api/auth/change-password', authLimiter);
 app.use('/api/ai/', aiLimiter);
 app.use('/api/cover-letter/', aiLimiter);
 
@@ -129,6 +134,8 @@ app.use('/api/providers', providersRoutes);
 app.use('/api/custom-providers', providersRoutes); // Backwards compatibility
 app.use('/api/ai', aiRoutes);
 app.use('/api/cover-letter', aiRoutes); // Backwards compatibility
+app.use('/api/freelance', freelanceRoutes);
+app.use('/api/admin', adminRoutes);
 
 // Health Check Route
 app.get('/api/health', (req, res) => {
@@ -185,8 +192,9 @@ if (require.main === module) {
     console.log(`📦 SQLite database active at: ${DB_PATH}`);
     console.log(`🛡️  Security hardening (Helmet + Rate Limiting) enabled`);
 
-    // Start background job discovery sweeps
+    // Start background job discovery sweeps & freelance sniper alert watcher
     startRadarCron(searchJobs);
+    startFreelanceAlertCron();
   });
 }
 

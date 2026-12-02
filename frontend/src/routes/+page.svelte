@@ -3,16 +3,25 @@
 	import type { Job, Application, UserProfile, ActiveTab } from '#lib/types.js';
 	import {
 		fetchJobs,
+		fetchRemoteMoroccoJobs,
+		fetchVibeCoderJobs,
 		fetchApplications,
 		fetchProfile,
 		triggerRadarSweep,
 		createApplication,
 		getMe,
-		clearAuthToken
+		getMeDetails,
+		logoutUser,
+		ApiAuthError,
+		type AuthUser,
+		type ApiKeyStatus,
+		type RemoteMoroccoStats,
+		type VibeCodersStats
 	} from '#lib/api.js';
 	import { toast } from 'svelte-sonner';
 
 	// Components
+	import BrandLogo from '#lib/components/BrandLogo.svelte';
 	import Button from '#lib/components/ui/button.svelte';
 	import JobCard from '#lib/components/JobCard.svelte';
 	import FilterBar from '#lib/components/FilterBar.svelte';
@@ -20,21 +29,31 @@
 	import CvStudioModal from '#lib/components/CvStudioModal.svelte';
 	import CvUploadModal from '#lib/components/CvUploadModal.svelte';
 	import TrackerBoard from '#lib/components/TrackerBoard.svelte';
+	import FreelanceHub from '#lib/components/FreelanceHub.svelte';
 	import AuthModal from '#lib/components/AuthModal.svelte';
+	import AccountModal from '#lib/components/AccountModal.svelte';
+	import AdminDashboard from '#lib/components/AdminDashboard.svelte';
 
 	// Icons
 	import {
 		Radar,
 		Building2,
+		Globe,
+		Briefcase,
 		Kanban,
 		FileText,
-		Sparkles,
 		UploadCloud,
 		User,
 		LogOut,
-		ExternalLink,
-		CheckCircle,
-		Layers
+		Shield,
+		ShieldCheck,
+		Key,
+		Lock,
+		Search,
+		RefreshCw,
+		Sparkles,
+		CheckCircle2,
+		Wand2
 	} from 'lucide-svelte';
 
 	// Runes State
@@ -43,7 +62,43 @@
 	let totalJobs = $state<number>(0);
 	let applications = $state<Application[]>([]);
 	let profile = $state<UserProfile | null>(null);
-	let currentUser = $state<any>(null);
+	let currentUser = $state<AuthUser | null>(null);
+
+	// Remote From Morocco (Entry-Level IT & No-Degree Accessible) State
+	let remoteMaJobs = $state<Job[]>([]);
+	let remoteMaStats = $state<RemoteMoroccoStats>({
+		total: 0,
+		itEntryCount: 0,
+		noExpCount: 0,
+		worldwideCount: 0,
+		emeaCount: 0,
+		bilingualCount: 0,
+		byCategory: { itEntry: 0, support: 0, aiData: 0, vaAdmin: 0, contentSales: 0 }
+	});
+	let remoteMaTrack = $state<string>('all');
+	let remoteMaQuery = $state<string>('');
+	let remoteMaFreshOnly = $state<boolean>(false);
+	let isLoadingRemoteMa = $state<boolean>(false);
+	let hasLoadedRemoteMa = $state<boolean>(false);
+
+	// Vibe Coders (AI-Native Builders, AI Agents, n8n Automation & No-Code MVPs) State
+	let vibeJobs = $state<Job[]>([]);
+	let vibeStats = $state<VibeCodersStats>({
+		total: 0,
+		jobsCount: 0,
+		gigsCount: 0,
+		moroccoOkCount: 0,
+		byTrack: { aiCoding: 0, aiAgents: 0, automation: 0, nocodeMvp: 0 },
+		topTools: []
+	});
+	let vibeTrack = $state<string>('all');
+	let vibeWorkType = $state<string>('all');
+	let vibeMoroccoOnly = $state<boolean>(false);
+	let vibeToolFilter = $state<string>('');
+	let vibeQuery = $state<string>('');
+	let vibeFreshOnly = $state<boolean>(false);
+	let isLoadingVibe = $state<boolean>(false);
+	let hasLoadedVibe = $state<boolean>(false);
 
 	// Filters
 	let searchQuery = $state<string>('');
@@ -59,30 +114,59 @@
 	let selectedJobForStudio = $state<Job | null>(null);
 	let isUploadModalOpen = $state<boolean>(false);
 	let isAuthModalOpen = $state<boolean>(false);
+	let isAccountModalOpen = $state<boolean>(false);
+	let accountModalTab = $state<'api-keys' | 'security'>('api-keys');
+	let apiKeyStatus = $state<ApiKeyStatus | null>(null);
+	let authModalMode = $state<'login' | 'register'>('login');
+	let authModalReason = $state<string>('');
+	let pendingAuthAction: (() => void) | null = null;
+
+	const MOROCCO_LOC_RE = /morocco|maroc|casablanca|rabat|tanger|tangier|marrakech|f[eè]s|agadir|oujda|mekn[eè]s|k[eé]nitra|t[eé]touan|mohammedia|sal[eé]|el jadida|settat|benguerir|berrechid|t[eé]mara/i;
+	const MOROCCO_SRC_RE = /rekrute|emploi|wetech|dreamjob|jobzyn|morocco|talent\.com \(maroc\)/i;
 
 	// Filtered Computations
 	const displayedJobs = $derived(
 		jobs.filter((j) => {
 			if (currentTab === 'morocco') {
-				const loc = (j.location || '').toLowerCase();
-				const isMa = loc.includes('morocco') || loc.includes('maroc') || loc.includes('casablanca') || loc.includes('rabat') || loc.includes('tanger');
+				const isMa = MOROCCO_LOC_RE.test(j.location || '') || MOROCCO_SRC_RE.test(j.source || '');
 				if (!isMa) return false;
 			}
 			if (isFreshOnly && !j.isFresh) return false;
+
+			if (selectedContract && selectedContract !== 'all') {
+				const c = (j.contract || j.contractType || (j as any).contract_type || '').toLowerCase();
+				const t = (j.title || '').toLowerCase();
+				const exp = (j.experienceLevel || j.experience_level || '').toLowerCase();
+
+				if (selectedContract === 'stage') {
+					const isStage = c.includes('stage') || c.includes('pfe') || exp.includes('intern') || (t.includes('stage') && !t.includes('early-stage')) || t.includes('pfe') || t.includes('intern');
+					if (!isStage) return false;
+				} else if (selectedContract === 'entry') {
+					const isEntry = exp.includes('entry') || exp.includes('junior') || exp.includes('intern') || c.includes('stage') || c.includes('pfe') || /\b(junior|débutant|entry|stage|pfe|intern)\b/i.test(t);
+					if (!isEntry) return false;
+				} else if (selectedContract === 'freelance') {
+					const isFreelance = c.includes('free') || c.includes('b2b') || t.includes('freelance');
+					if (!isFreelance) return false;
+				} else if (selectedContract === 'cdi') {
+					const isCdi = c.includes('cdi') || (!c.includes('stage') && !c.includes('pfe') && !c.includes('free') && !c.includes('b2b'));
+					if (!isCdi) return false;
+				}
+			}
+
 			return true;
 		})
 	);
 
 	const internCount = $derived(
 		displayedJobs.filter((j) => {
-			const t = (j.title + ' ' + (j.contract || '')).toLowerCase();
+			const t = `${j.title} ${j.contract || ''} ${j.experienceLevel || ''}`.toLowerCase();
 			return t.includes('stage') || t.includes('pfe') || t.includes('intern');
 		}).length
 	);
 
 	const juniorCount = $derived(
 		displayedJobs.filter((j) => {
-			const t = j.title.toLowerCase();
+			const t = `${j.title} ${j.experienceLevel || ''}`.toLowerCase();
 			return t.includes('junior') || t.includes('débutant') || t.includes('entry');
 		}).length
 	);
@@ -106,7 +190,7 @@
 	);
 
 	// Data Loading Functions
-	async function loadJobsData() {
+	async function loadJobsData(forceRefresh = false) {
 		isLoadingJobs = true;
 		try {
 			const data = await fetchJobs({
@@ -114,6 +198,8 @@
 				domain: selectedDomain,
 				contract: selectedContract,
 				maxAgeDays: selectedDate !== 'all' ? selectedDate : undefined,
+				moroccoOnly: currentTab === 'morocco',
+				forceRefresh,
 				limit: 100
 			});
 			jobs = data.jobs;
@@ -126,15 +212,158 @@
 		}
 	}
 
+	function openAuthModal(mode: 'login' | 'register' = 'login', reason = '', afterAuth?: () => void) {
+		authModalMode = mode;
+		authModalReason = reason;
+		pendingAuthAction = afterAuth || null;
+		isAuthModalOpen = true;
+	}
+
+	function requireAuth(reason: string, action: () => void, mode: 'login' | 'register' = 'login') {
+		if (currentUser) {
+			action();
+			return;
+		}
+		openAuthModal(mode, reason, action);
+	}
+
+	async function loadRemoteMaData(forceRefresh = false) {
+		isLoadingRemoteMa = true;
+		try {
+			const data = await fetchRemoteMoroccoJobs({
+				track: remoteMaTrack,
+				q: remoteMaQuery,
+				freshOnly: remoteMaFreshOnly,
+				limit: 80,
+				forceRefresh
+			});
+			remoteMaJobs = data.jobs;
+			remoteMaStats = data.stats;
+			hasLoadedRemoteMa = true;
+		} catch (err) {
+			console.error(err);
+			toast.error('Failed to load Remote Morocco opportunities');
+		} finally {
+			isLoadingRemoteMa = false;
+		}
+	}
+
+	let remoteMaDebounce: any = null;
+	function handleRemoteMaSearch(q: string) {
+		remoteMaQuery = q;
+		clearTimeout(remoteMaDebounce);
+		remoteMaDebounce = setTimeout(() => {
+			loadRemoteMaData(false);
+		}, 280);
+	}
+
+	function selectRemoteMaTrack(track: string) {
+		remoteMaTrack = track;
+		loadRemoteMaData(false);
+	}
+
+	async function loadVibeCodersData(forceRefresh = false) {
+		isLoadingVibe = true;
+		try {
+			const data = await fetchVibeCoderJobs({
+				track: vibeTrack,
+				workType: vibeWorkType,
+				moroccoOnly: vibeMoroccoOnly,
+				tool: vibeToolFilter,
+				q: vibeQuery,
+				freshOnly: vibeFreshOnly,
+				limit: 80,
+				forceRefresh
+			});
+			vibeJobs = data.jobs;
+			vibeStats = data.stats;
+			hasLoadedVibe = true;
+		} catch (err) {
+			console.error(err);
+			toast.error('Failed to load Vibe Coders opportunities');
+		} finally {
+			isLoadingVibe = false;
+		}
+	}
+
+	let vibeDebounce: any = null;
+	function handleVibeSearch(q: string) {
+		vibeQuery = q;
+		clearTimeout(vibeDebounce);
+		vibeDebounce = setTimeout(() => {
+			loadVibeCodersData(false);
+		}, 280);
+	}
+
+	function selectVibeTrack(track: string) {
+		vibeTrack = track;
+		loadVibeCodersData(false);
+	}
+
+	function selectVibeWorkType(wt: string) {
+		vibeWorkType = wt;
+		loadVibeCodersData(false);
+	}
+
+	function toggleVibeTool(toolName: string) {
+		vibeToolFilter = vibeToolFilter === toolName ? '' : toolName;
+		loadVibeCodersData(false);
+	}
+
+	function openAccountModal(tab: 'api-keys' | 'security' = 'api-keys') {
+		accountModalTab = tab;
+		isAccountModalOpen = true;
+	}
+
+	function switchTab(tab: ActiveTab) {
+		if (tab === 'tracker') {
+			requireAuth('Sign in or create a free account to access your private Application Kanban Tracker.', () => {
+				currentTab = 'tracker';
+			});
+			return;
+		}
+		if (tab === 'cv-profile') {
+			requireAuth('Sign in or create a free account to manage your CV & Engineering Match DNA.', () => {
+				currentTab = 'cv-profile';
+			});
+			return;
+		}
+		if (tab === 'admin') {
+			if (currentUser?.role !== 'admin') {
+				toast.error('Administrator privileges required.');
+				return;
+			}
+			currentTab = 'admin';
+			return;
+		}
+		const prev = currentTab;
+		currentTab = tab;
+		if ((tab === 'radar' || tab === 'morocco') && tab !== prev) {
+			loadJobsData();
+		} else if (tab === 'remote-ma' && (!hasLoadedRemoteMa || tab !== prev)) {
+			loadRemoteMaData(false);
+		} else if (tab === 'vibe-coders' && (!hasLoadedVibe || tab !== prev)) {
+			loadVibeCodersData(false);
+		}
+	}
+
 	async function loadInitialUserData() {
 		try {
-			const [userRes, profRes, appsRes] = await Promise.allSettled([
-				getMe(),
+			const details = await getMeDetails();
+			const user = details?.user || (await getMe());
+			currentUser = user;
+			apiKeyStatus = details?.apiKeyStatus || null;
+			if (!user) {
+				profile = null;
+				applications = [];
+				apiKeyStatus = null;
+				return;
+			}
+			const [profRes, appsRes] = await Promise.allSettled([
 				fetchProfile(),
 				fetchApplications()
 			]);
 
-			if (userRes.status === 'fulfilled') currentUser = userRes.value;
 			if (profRes.status === 'fulfilled') profile = profRes.value;
 			if (appsRes.status === 'fulfilled') applications = appsRes.value;
 		} catch (err) {
@@ -170,9 +399,10 @@
 	async function handleSyncRadar() {
 		isSyncingRadar = true;
 		try {
-			const res = await triggerRadarSweep(true);
+			const loc = currentTab === 'morocco' ? 'Morocco' : 'Worldwide';
+			const res = await triggerRadarSweep(true, loc);
 			toast.success(`Radar sync complete: ${res.count || 'new'} fresh listings found`);
-			await loadJobsData();
+			await loadJobsData(true);
 		} catch (err) {
 			toast.error('Radar sweep failed');
 		} finally {
@@ -181,234 +411,657 @@
 	}
 
 	async function handleSaveJob(job: Job) {
-		try {
-			const app = await createApplication({
-				jobId: job.id,
-				company: job.company,
-				role: job.title,
-				location: job.location,
-				url: job.url,
-				stage: 'saved'
-			});
-			applications = [...applications, app];
-			toast.success(`Saved "${job.title}" to Tracker`);
-		} catch (err) {
-			toast.error('Failed to save to tracker');
+		requireAuth('Sign in or create a free account to save jobs to your Application Tracker.', async () => {
+			try {
+				const app = await createApplication({
+					jobId: job.id,
+					company: job.company,
+					role: job.title,
+					location: job.location,
+					url: job.url,
+					stage: 'saved'
+				});
+				applications = [...applications, app];
+				toast.success(`Saved "${job.title}" to Tracker`);
+			} catch (err) {
+				if (err instanceof ApiAuthError) {
+					clearLocalSessionState();
+					openAuthModal('login', 'Your session expired. Please sign in again.');
+					return;
+				}
+				toast.error('Failed to save to tracker');
+			}
+		});
+	}
+
+	function handleOpenCvStudio(job: Job) {
+		requireAuth('Sign in or create a free account to open the Tailored CV Studio and export ATS-safe PDFs.', () => {
+			selectedJobForStudio = job;
+			selectedJobForDrawer = null;
+		});
+	}
+
+	function handleOpenUploadCv() {
+		requireAuth('Sign in or create a free account to upload and parse your PDF resume.', () => {
+			isUploadModalOpen = true;
+		});
+	}
+
+	function clearLocalSessionState() {
+		currentUser = null;
+		profile = null;
+		applications = [];
+		apiKeyStatus = null;
+		selectedJobForStudio = null;
+		isUploadModalOpen = false;
+		isAccountModalOpen = false;
+		if (currentTab === 'tracker' || currentTab === 'cv-profile' || currentTab === 'admin') {
+			currentTab = 'radar';
 		}
 	}
 
-	function handleSignOut() {
-		clearAuthToken();
-		currentUser = null;
-		toast.success('Signed out successfully');
+	async function handleSignOut() {
+		await logoutUser();
+		clearLocalSessionState();
+		toast.success('Signed out and session revoked');
+		loadJobsData();
 	}
 
-	// Initial data fetch
+	// Global Ctrl+K Command Search Reference
+	let cmdSearchInput = $state<HTMLInputElement | null>(null);
+
+	const avgMatchScore = $derived(
+		jobs.length > 0
+			? Math.round(jobs.reduce((acc, j) => acc + (j.matchScore || 78), 0) / jobs.length)
+			: 88
+	);
+
+	const userInitials = $derived.by(() => {
+		const raw = currentUser?.fullName || currentUser?.email || 'JR';
+		const parts = raw.trim().split(/[\s@._-]+/).filter(Boolean);
+		if (parts.length >= 2) return `${parts[0]?.[0] ?? ''}${parts[1]?.[0] ?? ''}`.toUpperCase();
+		return raw.slice(0, 2).toUpperCase();
+	});
+
+	const activeBreadcrumb = $derived.by(() => {
+		switch (currentTab) {
+			case 'radar': return 'Discover / Radar Feed';
+			case 'morocco': return 'Discover / Morocco Hub';
+			case 'remote-ma': return 'Discover / Remote MA';
+			case 'vibe-coders': return 'Discover / Vibe Coders Hub';
+			case 'freelance': return 'Discover / Freelance Sniper Hub PRO';
+			case 'tracker': return 'Workspace / My Tracker';
+			case 'cv-profile': return 'Workspace / CV & Match DNA';
+			case 'admin': return 'Admin / Command Center';
+			default: return 'Discover / Radar Feed';
+		}
+	});
+
+	const activeStatusPill = $derived.by(() => {
+		if (currentTab === 'vibe-coders') return `7 Live Feeds · ${hasLoadedVibe ? vibeStats.total : '108'} Active`;
+		if (currentTab === 'freelance') return '5 Multi-Radar Sources · Live';
+		if (currentTab === 'remote-ma') return `Morocco-Eligible · ${hasLoadedRemoteMa ? remoteMaStats.total : 'Live'}`;
+		return '19 Active Boards · Live';
+	});
+
+	const globalSearchValue = $derived(
+		currentTab === 'vibe-coders'
+			? vibeQuery
+			: currentTab === 'remote-ma'
+			? remoteMaQuery
+			: searchQuery
+	);
+
+	const globalSearchPlaceholder = $derived(
+		currentTab === 'vibe-coders'
+			? 'Search Cursor, Lovable, n8n, Supabase...'
+			: currentTab === 'remote-ma'
+			? 'Search Junior React, Support, VA, French...'
+			: 'Search Next.js, PFE Casablanca, Remote...'
+	);
+
+	function handleGlobalSearchInput(val: string) {
+		if (currentTab === 'vibe-coders') {
+			handleVibeSearch(val);
+		} else if (currentTab === 'remote-ma') {
+			handleRemoteMaSearch(val);
+		} else {
+			if (currentTab !== 'radar' && currentTab !== 'morocco') {
+				currentTab = 'radar';
+			}
+			handleSearchChange(val);
+		}
+	}
+
+	// Initial data fetch & Ctrl+K / Cmd+K global shortcut
 	onMount(() => {
 		loadJobsData();
 		loadInitialUserData();
+
+		const onKeyDown = (e: KeyboardEvent) => {
+			if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+				e.preventDefault();
+				cmdSearchInput?.focus();
+				cmdSearchInput?.select();
+			}
+		};
+		window.addEventListener('keydown', onKeyDown);
+		return () => window.removeEventListener('keydown', onKeyDown);
 	});
 </script>
 
-<div class="min-h-screen bg-surface-0 flex flex-col font-sans">
-	<!-- Top Navigation Header -->
-	<header class="sticky top-0 z-40 border-b border-border bg-surface-1/90 backdrop-blur-md">
-		<div class="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
-			<!-- Brand Logo & Badge -->
-			<div class="flex items-center gap-3">
-				<div class="h-7 w-7 rounded-[6px] bg-brand-500/10 border border-brand-500/20 flex items-center justify-center text-brand-400 font-mono font-bold text-xs">
-					JR
-				</div>
-				<div class="flex items-baseline gap-2">
-					<span class="font-semibold text-text-1 text-sm tracking-tight">JobRadar</span>
-					<span class="font-mono text-[10px] text-text-3">v2.1.0</span>
-				</div>
-				<div class="hidden sm:flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-border bg-surface-2 text-[10px] font-mono text-emerald-400">
-					<span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-					<span>19 Sources Live</span>
-				</div>
+<div class="min-h-screen bg-canvas flex font-sans text-text-1">
+	<!-- LEFT PERSISTENT COMMAND RAIL (Desktop lg+) — Obsidian Precision v3 -->
+	<aside class="hidden lg:flex w-[244px] shrink-0 sticky top-0 h-screen flex-col justify-between bg-sidebar border-r border-border px-3.5 py-4.5 select-none">
+		<div class="space-y-6 overflow-y-auto">
+			<!-- JR Architectural Ligature Brand Lockup -->
+			<div class="px-1.5">
+				<button type="button" onclick={() => switchTab('radar')} class="cursor-pointer focus:outline-none">
+					<BrandLogo variant="lockup" size={34} showVersion={true} />
+				</button>
 			</div>
 
-			<!-- Center Navigation Tabs -->
-			<nav class="hidden md:flex items-center gap-1">
+			<!-- DISCOVER NAV GROUP -->
+			<div class="space-y-1">
+				<div class="px-2.5 pb-1 text-[10px] font-mono uppercase tracking-wider text-text-3">
+					Discover
+				</div>
+
 				<button
 					type="button"
-					onclick={() => (currentTab = 'radar')}
-					class={`h-8 px-3 rounded-[6px] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+					onclick={() => switchTab('radar')}
+					class={`w-full h-9 px-2.5 rounded-[7px] text-[13px] font-medium flex items-center justify-between transition-colors cursor-pointer ${
 						currentTab === 'radar'
-							? 'bg-surface-3 text-text-1 shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
-							: 'text-text-2 hover:text-text-1 hover:bg-surface-2'
+							? 'bg-surface-3 text-text-1 border border-border'
+							: 'text-text-2 hover:text-text-1 hover:bg-surface-2/70 border border-transparent'
 					}`}
 				>
-					<Radar class="h-3.5 w-3.5 text-brand-400" />
-					<span>Radar Feed</span>
-					<span class="rounded bg-surface-1 border border-border px-1.5 py-0.2 text-[10px] font-mono num text-text-3">
+					<span class="inline-flex items-center gap-2.5">
+						<Radar class={`h-4 w-4 ${currentTab === 'radar' ? 'text-brand-400' : 'text-text-3'}`} />
+						<span>Radar Feed</span>
+					</span>
+					<span class={`rounded-[4px] px-1.5 py-0.5 text-[10.5px] font-mono num ${currentTab === 'radar' ? 'bg-brand-500/18 text-brand-300' : 'bg-surface-2 text-text-3'}`}>
 						{totalJobs}
 					</span>
 				</button>
 
 				<button
 					type="button"
-					onclick={() => (currentTab = 'morocco')}
-					class={`h-8 px-3 rounded-[6px] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+					onclick={() => switchTab('morocco')}
+					class={`w-full h-9 px-2.5 rounded-[7px] text-[13px] font-medium flex items-center justify-between transition-colors cursor-pointer ${
 						currentTab === 'morocco'
-							? 'bg-surface-3 text-text-1 shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
-							: 'text-text-2 hover:text-text-1 hover:bg-surface-2'
+							? 'bg-surface-3 text-text-1 border border-border'
+							: 'text-text-2 hover:text-text-1 hover:bg-surface-2/70 border border-transparent'
 					}`}
 				>
-					<Building2 class="h-3.5 w-3.5 text-red-400" />
-					<span>Morocco Hub</span>
-					<span class="rounded bg-red-500/10 border border-red-500/20 px-1 text-[10px] font-mono text-red-400">
+					<span class="inline-flex items-center gap-2.5">
+						<Building2 class={`h-4 w-4 ${currentTab === 'morocco' ? 'text-rose-400' : 'text-text-3'}`} />
+						<span>Morocco Hub</span>
+					</span>
+					<span class={`rounded-[4px] px-1.5 py-0.5 text-[10.5px] font-mono ${currentTab === 'morocco' ? 'bg-rose-500/16 text-rose-300' : 'bg-surface-2 text-text-3'}`}>
 						MA
 					</span>
 				</button>
 
 				<button
 					type="button"
-					onclick={() => (currentTab = 'tracker')}
-					class={`h-8 px-3 rounded-[6px] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-						currentTab === 'tracker'
-							? 'bg-surface-3 text-text-1 shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
-							: 'text-text-2 hover:text-text-1 hover:bg-surface-2'
+					onclick={() => switchTab('remote-ma')}
+					class={`w-full h-9 px-2.5 rounded-[7px] text-[13px] font-medium flex items-center justify-between transition-colors cursor-pointer ${
+						currentTab === 'remote-ma'
+							? 'bg-surface-3 text-text-1 border border-border'
+							: 'text-text-2 hover:text-text-1 hover:bg-surface-2/70 border border-transparent'
 					}`}
+					title="Entry-level IT & No-Degree Remote jobs accepting Morocco residents"
 				>
-					<Kanban class="h-3.5 w-3.5 text-accent-primary" />
-					<span>My Tracker</span>
-					<span class="rounded bg-surface-1 border border-border px-1.5 py-0.2 text-[10px] font-mono num text-text-3">
-						{applications.length}
+					<span class="inline-flex items-center gap-2.5">
+						<Globe class={`h-4 w-4 ${currentTab === 'remote-ma' ? 'text-emerald-400' : 'text-text-3'}`} />
+						<span>Remote MA</span>
+					</span>
+					<span class={`rounded-[4px] px-1.5 py-0.5 text-[10.5px] font-mono num ${currentTab === 'remote-ma' ? 'bg-emerald-500/16 text-emerald-300' : 'bg-surface-2 text-text-3'}`}>
+						{hasLoadedRemoteMa ? remoteMaStats.total : 'Entry'}
 					</span>
 				</button>
 
 				<button
 					type="button"
-					onclick={() => (currentTab = 'cv-profile')}
-					class={`h-8 px-3 rounded-[6px] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-						currentTab === 'cv-profile'
-							? 'bg-surface-3 text-text-1 shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
-							: 'text-text-2 hover:text-text-1 hover:bg-surface-2'
+					onclick={() => switchTab('vibe-coders')}
+					class={`w-full h-9 px-2.5 rounded-[7px] text-[13px] font-medium flex items-center justify-between transition-colors cursor-pointer ${
+						currentTab === 'vibe-coders'
+							? 'bg-surface-3 text-text-1 border border-border'
+							: 'text-text-2 hover:text-text-1 hover:bg-surface-2/70 border border-transparent'
 					}`}
+					title="Vibe Coders Hub: Cursor, Claude Code, Lovable, AI Agents, n8n Automation & No-Code MVPs"
 				>
-					<FileText class="h-3.5 w-3.5 text-emerald-400" />
-					<span>CV & Match Profile</span>
+					<span class="inline-flex items-center gap-2.5">
+						<Wand2 class={`h-4 w-4 ${currentTab === 'vibe-coders' ? 'text-teal-400' : 'text-text-3'}`} />
+						<span>Vibe Coders</span>
+					</span>
+					<span class="rounded-[4px] bg-teal-500/16 px-1.5 py-0.5 text-[10.5px] font-mono num text-teal-300">
+						{hasLoadedVibe ? vibeStats.total : 'AI'}
+					</span>
 				</button>
-			</nav>
 
-			<!-- Right Header Actions -->
-			<div class="flex items-center gap-2">
 				<button
 					type="button"
-					onclick={() => (isUploadModalOpen = true)}
-					class="h-8 px-2.5 sm:px-3 rounded-[6px] border border-border bg-surface-1 hover:bg-surface-2 text-text-1 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-					title="Upload PDF Resume to parse skills"
+					onclick={() => switchTab('freelance')}
+					class={`w-full h-9 px-2.5 rounded-[7px] text-[13px] font-medium flex items-center justify-between transition-colors cursor-pointer ${
+						currentTab === 'freelance'
+							? 'bg-surface-3 text-text-1 border border-border'
+							: 'text-text-2 hover:text-text-1 hover:bg-surface-2/70 border border-transparent'
+					}`}
+					title="Freelance Sniper Radar, Official Freelancer.com API Bidding, Upwork/Fiverr/Malt Playbook & Telegram Alerts"
 				>
-					<UploadCloud class="h-3.5 w-3.5 text-brand-400" />
-					<span class="hidden sm:inline">Upload CV</span>
+					<span class="inline-flex items-center gap-2.5">
+						<Briefcase class={`h-4 w-4 ${currentTab === 'freelance' ? 'text-amber-400' : 'text-text-3'}`} />
+						<span>Freelance Hub</span>
+					</span>
+					<span class="rounded-[4px] bg-amber-500/16 px-1.5 py-0.5 text-[10px] font-mono text-amber-300">
+						PRO
+					</span>
+				</button>
+			</div>
+
+			<!-- WORKSPACE NAV GROUP -->
+			<div class="space-y-1">
+				<div class="px-2.5 pb-1 text-[10px] font-mono uppercase tracking-wider text-text-3">
+					Workspace
+				</div>
+
+				<button
+					type="button"
+					onclick={() => switchTab('tracker')}
+					class={`w-full h-9 px-2.5 rounded-[7px] text-[13px] font-medium flex items-center justify-between transition-colors cursor-pointer ${
+						currentTab === 'tracker'
+							? 'bg-surface-3 text-text-1 border border-border'
+							: 'text-text-2 hover:text-text-1 hover:bg-surface-2/70 border border-transparent'
+					}`}
+				>
+					<span class="inline-flex items-center gap-2.5">
+						<Kanban class={`h-4 w-4 ${currentTab === 'tracker' ? 'text-brand-400' : 'text-text-3'}`} />
+						<span>My Tracker</span>
+					</span>
+					{#if currentUser}
+						<span class="rounded-[4px] bg-surface-2 px-1.5 py-0.5 text-[10.5px] font-mono num text-text-2">
+							{applications.length}
+						</span>
+					{:else}
+						<Lock class="h-3.5 w-3.5 text-text-3" />
+					{/if}
 				</button>
 
-				{#if currentUser}
-					<div class="flex items-center gap-2 pl-2 border-l border-border">
-						<span class="text-xs font-medium text-text-1 max-w-[120px] truncate hidden sm:inline">
-							{currentUser.fullName || currentUser.email.split('@')[0]}
+				<button
+					type="button"
+					onclick={() => switchTab('cv-profile')}
+					class={`w-full h-9 px-2.5 rounded-[7px] text-[13px] font-medium flex items-center justify-between transition-colors cursor-pointer ${
+						currentTab === 'cv-profile'
+							? 'bg-surface-3 text-text-1 border border-border'
+							: 'text-text-2 hover:text-text-1 hover:bg-surface-2/70 border border-transparent'
+					}`}
+				>
+					<span class="inline-flex items-center gap-2.5">
+						<FileText class={`h-4 w-4 ${currentTab === 'cv-profile' ? 'text-emerald-400' : 'text-text-3'}`} />
+						<span>CV & Match DNA</span>
+					</span>
+					{#if currentUser}
+						<span class="rounded-[4px] bg-emerald-500/14 px-1.5 py-0.5 text-[10.5px] font-mono num text-emerald-400">
+							{avgMatchScore}%
 						</span>
-						<button
-							type="button"
-							onclick={handleSignOut}
-							class="h-8 w-8 rounded-[6px] hover:bg-surface-2 text-text-3 hover:text-text-1 inline-flex items-center justify-center transition-colors"
-							title="Sign Out"
-						>
-							<LogOut class="h-3.5 w-3.5" />
-						</button>
-					</div>
-				{:else}
+					{:else}
+						<Lock class="h-3.5 w-3.5 text-text-3" />
+					{/if}
+				</button>
+
+				{#if currentUser?.role === 'admin'}
 					<button
 						type="button"
-						onclick={() => (isAuthModalOpen = true)}
-						class="h-8 px-3 rounded-[6px] bg-brand-500 hover:bg-brand-600 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+						onclick={() => switchTab('admin')}
+						class={`w-full h-9 px-2.5 rounded-[7px] text-[13px] font-medium flex items-center justify-between transition-colors cursor-pointer ${
+							currentTab === 'admin'
+								? 'bg-amber-500/15 text-amber-200 border border-amber-500/35'
+								: 'text-amber-300/90 hover:text-amber-200 hover:bg-amber-500/10 border border-transparent'
+						}`}
 					>
-						<User class="h-3.5 w-3.5" />
-						<span>Sign In</span>
+						<span class="inline-flex items-center gap-2.5">
+							<ShieldCheck class="h-4 w-4 text-amber-400" />
+							<span>Admin Dashboard</span>
+						</span>
+						<span class="rounded-[4px] bg-amber-500/20 px-1.5 py-0.5 text-[9.5px] font-mono font-semibold text-amber-300 uppercase">
+							ADM
+						</span>
 					</button>
 				{/if}
 			</div>
 		</div>
 
-		<!-- Mobile Navigation Bar -->
-		<div class="flex md:hidden border-t border-border overflow-x-auto px-4 py-1.5 gap-1 text-xs">
-			<button
-				type="button"
-				onclick={() => (currentTab = 'radar')}
-				class={`px-2.5 py-1 rounded text-xs shrink-0 ${currentTab === 'radar' ? 'bg-surface-3 text-text-1 font-medium' : 'text-text-2'}`}
-			>
-				Radar ({totalJobs})
-			</button>
-			<button
-				type="button"
-				onclick={() => (currentTab = 'morocco')}
-				class={`px-2.5 py-1 rounded text-xs shrink-0 ${currentTab === 'morocco' ? 'bg-surface-3 text-text-1 font-medium' : 'text-text-2'}`}
-			>
-				Morocco Hub
-			</button>
-			<button
-				type="button"
-				onclick={() => (currentTab = 'tracker')}
-				class={`px-2.5 py-1 rounded text-xs shrink-0 ${currentTab === 'tracker' ? 'bg-surface-3 text-text-1 font-medium' : 'text-text-2'}`}
-			>
-				Tracker ({applications.length})
-			</button>
-			<button
-				type="button"
-				onclick={() => (currentTab = 'cv-profile')}
-				class={`px-2.5 py-1 rounded text-xs shrink-0 ${currentTab === 'cv-profile' ? 'bg-surface-3 text-text-1 font-medium' : 'text-text-2'}`}
-			>
-				CV & Profile
-			</button>
+		<!-- BOTTOM PINNED PROFILE / MATCH DNA CARD -->
+		<div class="pt-3 border-t border-border/60">
+			{#if currentUser}
+				<div class="rounded-[10px] border border-border bg-surface-1 p-3 space-y-2.5">
+					<div class="flex items-center justify-between gap-2">
+						<button
+							type="button"
+							onclick={() => openAccountModal('api-keys')}
+							class="flex items-center gap-2.5 min-w-0 text-left group cursor-pointer"
+							title="API Keys, Security & Active Sessions"
+						>
+							<div class="h-8 w-8 rounded-full bg-brand-500/20 border border-brand-400/40 flex items-center justify-center text-[11px] font-mono font-semibold text-brand-300 shrink-0">
+								{userInitials}
+							</div>
+							<div class="min-w-0">
+								<div class="text-xs font-medium text-text-1 truncate group-hover:text-brand-300 transition-colors flex items-center gap-1">
+									<span class="truncate">{currentUser.fullName || currentUser.email.split('@')[0]}</span>
+									{#if currentUser.role === 'admin'}
+										<span class="rounded bg-amber-500/20 px-1 py-0.2 text-[9px] font-mono text-amber-300 shrink-0">ADMIN</span>
+									{/if}
+								</div>
+								<div class="text-[10.5px] font-mono text-text-3 truncate">
+									{profile?.targetTitle || 'Full-Stack · MA'}
+								</div>
+							</div>
+						</button>
+
+						<div class="flex items-center gap-0.5 shrink-0">
+							<button
+								type="button"
+								onclick={() => openAccountModal('api-keys')}
+								class="h-7 w-7 rounded-[6px] hover:bg-surface-2 text-amber-400 hover:text-amber-300 inline-flex items-center justify-center transition-colors cursor-pointer"
+								title="Enter Your API Keys"
+								aria-label="Enter Your API Keys"
+							>
+								<Key class="h-3.5 w-3.5" />
+							</button>
+							<button
+								type="button"
+								onclick={() => openAccountModal('security')}
+								class="h-7 w-7 rounded-[6px] hover:bg-surface-2 text-text-3 hover:text-text-1 inline-flex items-center justify-center transition-colors cursor-pointer"
+								title="Security & Sessions"
+								aria-label="Security & Sessions"
+							>
+								<Shield class="h-3.5 w-3.5" />
+							</button>
+							<button
+								type="button"
+								onclick={handleSignOut}
+								class="h-7 w-7 rounded-[6px] hover:bg-surface-2 text-text-3 hover:text-rose-400 inline-flex items-center justify-center transition-colors cursor-pointer"
+								title="Sign Out"
+								aria-label="Sign Out"
+							>
+								<LogOut class="h-3.5 w-3.5" />
+							</button>
+						</div>
+					</div>
+
+					{#if currentUser.role !== 'admin'}
+						<button
+							type="button"
+							onclick={() => openAccountModal('api-keys')}
+							class={`w-full h-7 rounded-[6px] px-2 text-[10.5px] font-mono flex items-center justify-between transition-colors cursor-pointer ${
+								apiKeyStatus?.hasActiveAiProvider
+									? 'bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 hover:bg-emerald-500/15'
+									: 'bg-amber-500/12 border border-amber-500/35 text-amber-300 hover:bg-amber-500/20'
+							}`}
+						>
+							<span class="inline-flex items-center gap-1.5">
+								<Key class="h-3 w-3" />
+								<span>{apiKeyStatus?.hasActiveAiProvider ? 'BYOK Keys Active' : 'Enter Your API Keys'}</span>
+							</span>
+							<span>→</span>
+						</button>
+					{/if}
+
+					<div class="flex items-center justify-between text-[10.5px] font-mono pt-1.5 border-t border-border/60">
+						<span class="text-text-2">Match DNA</span>
+						<span class="text-emerald-400 num">{userSkills.length || 0} skills</span>
+					</div>
+				</div>
+			{:else}
+				<div class="rounded-[10px] border border-border bg-surface-1 p-3 space-y-2.5">
+					<div class="space-y-0.5">
+						<div class="text-xs font-medium text-text-1">Unlock AI Copilot</div>
+						<div class="text-[11px] text-text-3 leading-snug">
+							Sync your CV DNA, Pro Cold Email, Tracker & Freelance Sniper.
+						</div>
+					</div>
+					<div class="grid grid-cols-2 gap-1.5">
+						<button
+							type="button"
+							onclick={() => openAuthModal('login')}
+							class="h-7.5 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-1 text-xs font-medium cursor-pointer transition-colors"
+						>
+							Sign In
+						</button>
+						<button
+							type="button"
+							onclick={() => openAuthModal('register')}
+							class="h-7.5 rounded-[6px] bg-brand-500 hover:bg-brand-600 text-white text-xs font-medium cursor-pointer transition-colors"
+						>
+							Sign Up
+						</button>
+					</div>
+				</div>
+			{/if}
 		</div>
-	</header>
+	</aside>
 
-	<!-- Main Workspace Container -->
-	<main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
-		<!-- Hero Section: Poetic & Editorial Accent -->
-		<div class="space-y-3">
-			<div class="flex items-center gap-2">
-				<span class="h-2 w-2 rounded-full bg-emerald-400"></span>
-				<span class="font-mono text-xs text-text-3 uppercase tracking-wider">
-					Autonomous Talent Radar Active
-				</span>
+	<!-- RIGHT COLUMN: TOP COMMAND BAR + MAIN WORKSPACE -->
+	<div class="flex-1 min-w-0 flex flex-col">
+		<!-- Slim Sticky Top Command Bar (56px) -->
+		<header class="sticky top-0 z-30 border-b border-border bg-canvas/90 backdrop-blur-md">
+			<div class="h-14 px-4 sm:px-7 flex items-center justify-between gap-3">
+				<!-- Left: Mobile Logo + Breadcrumb + Live Status Pill -->
+				<div class="flex items-center gap-2.5 min-w-0">
+					<button type="button" onclick={() => switchTab('radar')} class="lg:hidden cursor-pointer shrink-0">
+						<BrandLogo variant="mark" size={30} />
+					</button>
+					<span class="text-[13px] font-medium text-text-1 truncate">
+						{activeBreadcrumb}
+					</span>
+					<span class="hidden sm:inline-flex items-center gap-1.5 rounded-[5px] bg-emerald-500/12 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-mono text-emerald-400 shrink-0">
+						<span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+						<span>{activeStatusPill}</span>
+					</span>
+				</div>
+
+				<!-- Center: Global Ctrl+K Command Search Bar -->
+				<div class="hidden md:flex items-center flex-1 max-w-[360px] mx-2">
+					<div class="relative w-full">
+						<Search class="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-3 pointer-events-none" />
+						<input
+							bind:this={cmdSearchInput}
+							type="text"
+							value={globalSearchValue}
+							oninput={(e) => handleGlobalSearchInput((e.target as HTMLInputElement).value)}
+							placeholder={globalSearchPlaceholder}
+							class="w-full h-8.5 rounded-[8px] border border-border bg-surface-2 pl-9 pr-16 text-xs text-text-1 placeholder:text-text-3 focus:border-brand-500 focus:outline-none transition-colors"
+						/>
+						<kbd class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded-[4px] border border-border bg-surface-3 px-1.5 py-0.5 text-[10px] font-mono text-text-2">
+							Ctrl+K
+						</kbd>
+					</div>
+				</div>
+
+				<!-- Right Command Actions -->
+				<div class="flex items-center gap-2 shrink-0">
+					<button
+						type="button"
+						onclick={handleOpenUploadCv}
+						class="h-8 px-2.5 sm:px-3 rounded-[7px] border border-border-strong bg-surface-2 hover:bg-surface-3 text-text-1 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+						title="Upload PDF Resume to calibrate your Match DNA"
+					>
+						<UploadCloud class="h-3.5 w-3.5 text-brand-400" />
+						<span class="hidden sm:inline">Upload CV</span>
+					</button>
+
+					{#if currentTab === 'vibe-coders'}
+						<button
+							type="button"
+							disabled={isLoadingVibe}
+							onclick={() => loadVibeCodersData(true)}
+							class="h-8 px-3 rounded-[7px] bg-teal-500 hover:bg-teal-400 text-[#0B0B0C] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+						>
+							<RefreshCw class={`h-3.5 w-3.5 ${isLoadingVibe ? 'animate-spin' : ''}`} />
+							<span>{isLoadingVibe ? 'Scanning...' : 'Refresh Live'}</span>
+						</button>
+					{:else if currentTab === 'remote-ma'}
+						<button
+							type="button"
+							disabled={isLoadingRemoteMa}
+							onclick={() => loadRemoteMaData(true)}
+							class="h-8 px-3 rounded-[7px] bg-emerald-500 hover:bg-emerald-400 text-[#0B0B0C] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+						>
+							<RefreshCw class={`h-3.5 w-3.5 ${isLoadingRemoteMa ? 'animate-spin' : ''}`} />
+							<span>{isLoadingRemoteMa ? 'Scanning...' : 'Refresh Live'}</span>
+						</button>
+					{:else}
+						<button
+							type="button"
+							disabled={isSyncingRadar}
+							onclick={handleSyncRadar}
+							class="h-8 px-3 rounded-[7px] bg-brand-500 hover:bg-brand-400 text-[#0B0B0C] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm disabled:opacity-50"
+						>
+							<RefreshCw class={`h-3.5 w-3.5 ${isSyncingRadar ? 'animate-spin' : ''}`} />
+							<span>{isSyncingRadar ? 'Sweeping...' : 'Run Sweep'}</span>
+						</button>
+					{/if}
+
+					<!-- Mobile Auth Button (<lg only, since Desktop has sidebar profile card) -->
+					<div class="flex lg:hidden items-center">
+						{#if currentUser}
+							<button
+								type="button"
+								onclick={() => (isAccountModalOpen = true)}
+								class="h-8 w-8 rounded-[7px] border border-border bg-surface-2 text-brand-300 text-[11px] font-mono font-semibold inline-flex items-center justify-center cursor-pointer"
+								title="Account"
+							>
+								{userInitials}
+							</button>
+						{:else}
+							<button
+								type="button"
+								onclick={() => openAuthModal('login')}
+								class="h-8 px-2.5 rounded-[7px] border border-border bg-surface-2 text-text-1 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+							>
+								<User class="h-3.5 w-3.5" />
+								<span>Sign In</span>
+							</button>
+						{/if}
+					</div>
+				</div>
 			</div>
 
-			<h1 class="text-3xl sm:text-4xl font-normal tracking-tight text-text-1 font-sans">
-				When searching for jobs is no longer searching — <em class="font-serif italic font-normal text-brand-400">it's radar.</em>
-			</h1>
-
-			<p class="max-w-2xl text-xs sm:text-sm text-text-2 leading-relaxed">
-				Continuously tracking Moroccan PFE internships, junior software roles, and global remote engineering positions. Zero hallucinations, coordinate-aware CV parsing.
-			</p>
-		</div>
-
-		<!-- Tabular Metric Stats Bar -->
-		<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-			<div class="rounded-[8px] border border-border bg-surface-1 p-3.5 space-y-1">
-				<span class="font-mono text-[10px] text-text-3 uppercase tracking-wider block">Indexed Roles</span>
-				<span class="text-xl font-mono font-bold text-text-1 num">{totalJobs}</span>
+			<!-- Mobile & Tablet Navigation Bar (<lg) -->
+			<div class="flex lg:hidden border-t border-border overflow-x-auto px-4 py-1.5 gap-1.5 text-xs bg-sidebar/80">
+				<button
+					type="button"
+					onclick={() => switchTab('radar')}
+					class={`px-2.5 py-1 rounded-[6px] text-xs shrink-0 cursor-pointer ${currentTab === 'radar' ? 'bg-surface-3 text-text-1 font-medium border border-border' : 'text-text-2'}`}
+				>
+					Radar ({totalJobs})
+				</button>
+				<button
+					type="button"
+					onclick={() => switchTab('morocco')}
+					class={`px-2.5 py-1 rounded-[6px] text-xs shrink-0 cursor-pointer ${currentTab === 'morocco' ? 'bg-surface-3 text-text-1 font-medium border border-border' : 'text-text-2'}`}
+				>
+					Morocco Hub
+				</button>
+				<button
+					type="button"
+					onclick={() => switchTab('remote-ma')}
+					class={`px-2.5 py-1 rounded-[6px] text-xs shrink-0 cursor-pointer ${currentTab === 'remote-ma' ? 'bg-surface-3 text-emerald-400 font-medium border border-border' : 'text-text-2'}`}
+				>
+					Remote MA
+				</button>
+				<button
+					type="button"
+					onclick={() => switchTab('vibe-coders')}
+					class={`px-2.5 py-1 rounded-[6px] text-xs shrink-0 cursor-pointer ${currentTab === 'vibe-coders' ? 'bg-surface-3 text-teal-300 font-medium border border-border' : 'text-text-2'}`}
+				>
+					Vibe Coders
+				</button>
+				<button
+					type="button"
+					onclick={() => switchTab('freelance')}
+					class={`px-2.5 py-1 rounded-[6px] text-xs shrink-0 cursor-pointer ${currentTab === 'freelance' ? 'bg-surface-3 text-amber-300 font-medium border border-border' : 'text-text-2'}`}
+				>
+					Freelance PRO
+				</button>
+				<button
+					type="button"
+					onclick={() => switchTab('tracker')}
+					class={`px-2.5 py-1 rounded-[6px] text-xs shrink-0 cursor-pointer ${currentTab === 'tracker' ? 'bg-surface-3 text-text-1 font-medium border border-border' : 'text-text-2'}`}
+				>
+					Tracker ({applications.length})
+				</button>
+				<button
+					type="button"
+					onclick={() => switchTab('cv-profile')}
+					class={`px-2.5 py-1 rounded-[6px] text-xs shrink-0 cursor-pointer ${currentTab === 'cv-profile' ? 'bg-surface-3 text-text-1 font-medium border border-border' : 'text-text-2'}`}
+				>
+					CV DNA
+				</button>
 			</div>
+		</header>
 
-			<div class="rounded-[8px] border border-border bg-surface-1 p-3.5 space-y-1">
-				<span class="font-mono text-[10px] text-text-3 uppercase tracking-wider block">Average Match</span>
-				<span class="text-xl font-mono font-bold text-brand-400 num">
-					{jobs.length > 0 ? Math.round(jobs.reduce((acc, j) => acc + (j.matchScore || 75), 0) / jobs.length) : 86}%
-				</span>
-			</div>
+		<!-- Main Workspace Container -->
+		<main class="flex-1 max-w-[1200px] w-full mx-auto px-4 sm:px-7 py-6 space-y-5">
+			{#if currentTab === 'radar' || currentTab === 'morocco'}
+				<!-- Editorial Page Header (Obsidian Precision v3) -->
+				<div class="space-y-1.5">
+					<h1 class="text-2xl sm:text-[28px] font-semibold tracking-tighter text-text-1 font-sans flex items-baseline gap-2.5 flex-wrap">
+						<span>{currentTab === 'morocco' ? 'Morocco Tech Hub' : 'Opportunity Radar'}</span>
+						<em class="font-serif italic font-normal text-[28px] sm:text-[32px] text-brand-400 leading-none">
+							precision over noise.
+						</em>
+					</h1>
+					<p class="max-w-2xl text-[13.5px] text-text-2 leading-relaxed">
+						Tracking Moroccan PFE internships, junior engineering roles, and verified Worldwide remote positions matched to your CV.
+					</p>
+				</div>
 
-			<div class="rounded-[8px] border border-border bg-surface-1 p-3.5 space-y-1">
-				<span class="font-mono text-[10px] text-text-3 uppercase tracking-wider block">Active Boards</span>
-				<span class="text-xl font-mono font-bold text-text-1 num">19</span>
-			</div>
+				<!-- 4-Column Tabular MetricCard Strip -->
+				<div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+					<div class="rounded-[10px] border border-border bg-surface-2 px-4 py-3.5 space-y-1.5">
+						<span class="font-mono text-[10.5px] text-text-3 block">Indexed Roles</span>
+						<div class="flex items-center gap-2.5">
+							<span class="text-[22px] leading-none font-mono font-semibold text-text-1 num">{totalJobs}</span>
+							<span class="rounded-[4px] bg-emerald-500/14 px-1.5 py-0.5 text-[10.5px] font-mono text-emerald-400">
+								Live feed
+							</span>
+						</div>
+					</div>
 
-			<div class="rounded-[8px] border border-border bg-surface-1 p-3.5 space-y-1">
-				<span class="font-mono text-[10px] text-text-3 uppercase tracking-wider block">Pipeline Tracked</span>
-				<span class="text-xl font-mono font-bold text-emerald-400 num">{applications.length}</span>
-			</div>
-		</div>
+					<div class="rounded-[10px] border border-border bg-surface-2 px-4 py-3.5 space-y-1.5">
+						<span class="font-mono text-[10.5px] text-text-3 block">Average Match</span>
+						<div class="flex items-center gap-2.5">
+							<span class="text-[22px] leading-none font-mono font-semibold text-text-1 num">{avgMatchScore}%</span>
+							<span class="rounded-[4px] bg-brand-500/16 px-1.5 py-0.5 text-[10.5px] font-mono text-brand-300">
+								Strong CV fit
+							</span>
+						</div>
+					</div>
+
+					<div class="rounded-[10px] border border-border bg-surface-2 px-4 py-3.5 space-y-1.5">
+						<span class="font-mono text-[10.5px] text-text-3 block">Active Boards</span>
+						<div class="flex items-center gap-2.5">
+							<span class="text-[22px] leading-none font-mono font-semibold text-text-1 num">19</span>
+							<span class="rounded-[4px] bg-emerald-500/14 px-1.5 py-0.5 text-[10.5px] font-mono text-emerald-400">
+								Verified
+							</span>
+						</div>
+					</div>
+
+					<div class="rounded-[10px] border border-border bg-surface-2 px-4 py-3.5 space-y-1.5">
+						<span class="font-mono text-[10.5px] text-text-3 block">Pipeline Tracked</span>
+						<div class="flex items-center gap-2.5">
+							<span class="text-[22px] leading-none font-mono font-semibold text-text-1 num">{applications.length}</span>
+							<span class="rounded-[4px] bg-amber-500/16 px-1.5 py-0.5 text-[10.5px] font-mono text-amber-300">
+								Kanban
+							</span>
+						</div>
+					</div>
+				</div>
+			{/if}
 
 		<!-- TAB 1 & 2: RADAR FEED & MOROCCO HUB -->
 		{#if currentTab === 'radar' || currentTab === 'morocco'}
@@ -476,6 +1129,344 @@
 					</div>
 				{/if}
 			</div>
+
+		<!-- TAB 2.5: REMOTE FROM MOROCCO (ENTRY-LEVEL IT & NO-DEGREE ACCESSIBLE) -->
+		{:else if currentTab === 'remote-ma'}
+			<div class="space-y-4">
+				<!-- Intro Banner -->
+				<div class="rounded-[8px] border border-emerald-500/25 bg-emerald-500/5 p-4 sm:p-5 flex items-start justify-between gap-4 flex-wrap">
+					<div class="space-y-1.5 max-w-2xl">
+						<div class="flex items-center gap-2 flex-wrap">
+							<span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-mono text-emerald-300">
+								<CheckCircle2 class="h-3 w-3" />
+								<span>Morocco-Eligible Filter Active</span>
+							</span>
+							<span class="text-[11px] font-mono text-text-3">
+								US / UK / EU-only & 5+ yr Senior listings automatically excluded
+							</span>
+						</div>
+						<h2 class="text-base font-semibold text-text-1">
+							Remote From Morocco — Entry-Level IT & Accessible No-Degree Roles
+						</h2>
+						<p class="text-xs text-text-2 leading-relaxed">
+							Live Worldwide & EMEA remote roles accepting applicants from Morocco — covering Junior IT / QA / Helpdesk as well as accessible no-strict-requirement remote fields (Customer Support, AI Rater, Virtual Assistant, Data Entry, Content & Bilingual FR/EN/AR).
+						</p>
+					</div>
+
+					<button
+						type="button"
+						disabled={isLoadingRemoteMa}
+						onclick={() => loadRemoteMaData(true)}
+						class="h-8 px-3 rounded-[6px] border border-emerald-500/30 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+					>
+						<RefreshCw class="h-3.5 w-3.5 {isLoadingRemoteMa ? 'animate-spin' : ''}" />
+						<span>{isLoadingRemoteMa ? 'Scanning...' : 'Refresh Live'}</span>
+					</button>
+				</div>
+
+				<!-- Category & Track Filter Bar -->
+				<div class="rounded-[8px] border border-border bg-surface-1/70 p-4 space-y-3">
+					<div class="flex items-center gap-1.5 flex-wrap">
+						{#each [
+							{ id: 'all', label: 'All Remote MA', count: remoteMaStats.total },
+							{ id: 'it-entry', label: '💻 IT & Tech Entry', count: remoteMaStats.itEntryCount },
+							{ id: 'no-exp', label: '✨ No-Degree / All Accessible', count: remoteMaStats.noExpCount },
+							{ id: 'support', label: '🎧 Customer Support', count: remoteMaStats.byCategory.support },
+							{ id: 'va-admin', label: '📋 VA & Admin / Data Entry', count: remoteMaStats.byCategory.vaAdmin },
+							{ id: 'ai-data', label: '🤖 AI Rater & Data', count: remoteMaStats.byCategory.aiData },
+							{ id: 'content-sales', label: '✍️ Content, Social & SDR', count: remoteMaStats.byCategory.contentSales }
+						] as pill}
+							<button
+								type="button"
+								onclick={() => selectRemoteMaTrack(pill.id)}
+								class={`h-7 px-2.5 rounded-[6px] border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+									remoteMaTrack === pill.id
+										? 'bg-emerald-600 border-emerald-500 text-white shadow-sm'
+										: 'bg-surface-2 border-border text-text-2 hover:text-text-1 hover:bg-surface-3'
+								}`}
+							>
+								<span>{pill.label}</span>
+								<span class={`rounded px-1 text-[10px] font-mono ${remoteMaTrack === pill.id ? 'bg-black/20 text-white' : 'bg-surface-1 text-text-3'}`}>
+									{pill.count}
+								</span>
+							</button>
+						{/each}
+					</div>
+
+					<div class="flex items-center gap-2 flex-wrap">
+						<div class="relative flex-1 min-w-[200px]">
+							<Search class="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-3" />
+							<input
+								type="text"
+								value={remoteMaQuery}
+								oninput={(e) => handleRemoteMaSearch((e.target as HTMLInputElement).value)}
+								placeholder="Search e.g. French, Support, Junior React, Virtual Assistant, QA, Rater..."
+								class="w-full h-8 rounded-[6px] border border-border bg-surface-2 pl-9 pr-3 text-xs text-text-1 placeholder:text-text-3 focus:border-emerald-500 focus:outline-none"
+							/>
+						</div>
+
+						<button
+							type="button"
+							onclick={() => { remoteMaFreshOnly = !remoteMaFreshOnly; loadRemoteMaData(false); }}
+							class={`h-8 px-3 rounded-[6px] border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+								remoteMaFreshOnly
+									? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+									: 'bg-surface-2 border-border text-text-2 hover:text-text-1'
+							}`}
+						>
+							<Sparkles class="h-3.5 w-3.5" />
+							<span>Fresh Only</span>
+						</button>
+					</div>
+				</div>
+
+				<!-- Remote MA Jobs List -->
+				{#if isLoadingRemoteMa}
+					<div class="space-y-3">
+						{#each Array(4) as _}
+							<div class="h-28 rounded-[8px] border border-border bg-surface-1/40 animate-pulse"></div>
+						{/each}
+					</div>
+				{:else if remoteMaJobs.length > 0}
+					<div class="space-y-2.5">
+						{#each remoteMaJobs as job (job.id)}
+							<JobCard
+								{job}
+								isSaved={savedJobIds.has(job.id)}
+								onSelect={(j) => (selectedJobForDrawer = j)}
+								onSave={handleSaveJob}
+							/>
+						{/each}
+					</div>
+				{:else}
+					<div class="rounded-[8px] border border-border bg-surface-1 p-12 text-center space-y-3">
+						<Globe class="h-8 w-8 text-text-3 mx-auto" />
+						<h3 class="text-sm font-semibold text-text-1">No Remote MA roles match this filter</h3>
+						<p class="text-xs text-text-3 max-w-sm mx-auto">
+							Try switching to "All Remote MA" or clearing the search box to see all Worldwide & EMEA openings.
+						</p>
+						<button
+							type="button"
+							onclick={() => {
+								remoteMaTrack = 'all';
+								remoteMaQuery = '';
+								remoteMaFreshOnly = false;
+								loadRemoteMaData(false);
+							}}
+							class="h-8 px-3 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-1 text-xs font-medium cursor-pointer"
+						>
+							Show All Remote MA Roles
+						</button>
+					</div>
+				{/if}
+			</div>
+
+		<!-- TAB 2.6: VIBE CODERS (AI-NATIVE BUILDERS, AGENTS, N8N AUTOMATION & NO-CODE MVPS) -->
+		{:else if currentTab === 'vibe-coders'}
+			<div class="space-y-4">
+				<!-- Intro Banner (Carbon & Teal Accent) -->
+				<div class="rounded-[10px] border border-teal-400/25 bg-teal-500/[0.06] p-4 sm:p-5 flex items-start justify-between gap-4 flex-wrap">
+					<div class="space-y-1.5 max-w-2xl">
+						<div class="flex items-center gap-2 flex-wrap">
+							<span class="inline-flex items-center gap-1 rounded-[5px] bg-teal-500/15 border border-teal-400/35 px-2 py-0.5 text-[10.5px] font-mono text-teal-300">
+								<Wand2 class="h-3 w-3" />
+								<span>7 Live Feeds Active</span>
+							</span>
+							<span class="text-[11px] font-mono text-text-3">
+								{vibeStats.jobsCount} Remote Jobs · {vibeStats.gigsCount} Freelance Gigs · {vibeStats.moroccoOkCount} Morocco/Worldwide OK
+							</span>
+						</div>
+						<h2 class="text-base font-semibold text-text-1">
+							Vibe Coders Hub — AI-Native Builders, AI Agents, n8n Automation & Rapid MVPs
+						</h2>
+						<p class="text-xs text-text-2 leading-relaxed">
+							Live roles & freelance briefs specifically looking for builders shipping fast with Cursor, Claude Code, Lovable, Bolt, Supabase, LangGraph / AI Agents, n8n / Make.com, Webflow, Framer & Bubble. Click any listing for Deep Scan, Tailored CV & Pro Cold Email.
+						</p>
+					</div>
+
+					<button
+						type="button"
+						disabled={isLoadingVibe}
+						onclick={() => loadVibeCodersData(true)}
+						class="h-8 px-3 rounded-[7px] border border-teal-400/35 bg-teal-500/15 hover:bg-teal-500/25 text-teal-300 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+					>
+						<RefreshCw class="h-3.5 w-3.5 {isLoadingVibe ? 'animate-spin' : ''}" />
+						<span>{isLoadingVibe ? 'Scanning...' : 'Refresh Live'}</span>
+					</button>
+				</div>
+
+				<!-- Track, Work Type & Tool Filter Panel -->
+				<div class="rounded-[10px] border border-border bg-surface-1 p-4 space-y-3">
+					<!-- Track Pills -->
+					<div class="flex items-center gap-1.5 flex-wrap">
+						{#each [
+							{ id: 'all', label: 'All Vibe', count: vibeStats.total },
+							{ id: 'ai-coding', label: 'AI-Native / Cursor', count: vibeStats.byTrack.aiCoding },
+							{ id: 'ai-agents', label: 'AI Agents & Prompt Apps', count: vibeStats.byTrack.aiAgents },
+							{ id: 'automation', label: 'n8n / Make Automation', count: vibeStats.byTrack.automation },
+							{ id: 'nocode-mvp', label: 'No-Code / Fast MVPs', count: vibeStats.byTrack.nocodeMvp }
+						] as pill (pill.id)}
+							<button
+								type="button"
+								onclick={() => selectVibeTrack(pill.id)}
+								class={`h-7 px-2.5 rounded-[6px] border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+									vibeTrack === pill.id
+										? 'bg-teal-500 border-teal-400 text-[#0B0B0C] font-semibold shadow-sm'
+										: 'bg-surface-2 border-border text-text-2 hover:text-text-1 hover:bg-surface-3'
+								}`}
+							>
+								<span>{pill.label}</span>
+								<span class={`rounded px-1 text-[10px] font-mono ${vibeTrack === pill.id ? 'bg-black/20 text-[#0B0B0C]' : 'bg-surface-1 text-text-3'}`}>
+									{pill.count}
+								</span>
+							</button>
+						{/each}
+					</div>
+
+					<!-- Search + Work Type + Morocco OK + Fresh -->
+					<div class="flex items-center gap-2 flex-wrap">
+						<div class="relative flex-1 min-w-[200px]">
+							<Search class="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-3" />
+							<input
+								type="text"
+								value={vibeQuery}
+								oninput={(e) => handleVibeSearch((e.target as HTMLInputElement).value)}
+								placeholder="Search Cursor, Claude Code, Lovable, n8n, Supabase, AI Agent, Webflow..."
+								class="w-full h-8 rounded-[6px] border border-border bg-surface-2 pl-9 pr-3 text-xs text-text-1 placeholder:text-text-3 focus:border-teal-400 focus:outline-none"
+							/>
+						</div>
+
+						<!-- Work Type Switcher -->
+						<div class="inline-flex rounded-[6px] border border-border bg-surface-2 p-0.5 text-xs">
+							{#each [
+								{ id: 'all', label: 'All' },
+								{ id: 'job', label: `Jobs (${vibeStats.jobsCount})` },
+								{ id: 'gig', label: `Gigs (${vibeStats.gigsCount})` }
+							] as wt (wt.id)}
+								<button
+									type="button"
+									onclick={() => selectVibeWorkType(wt.id)}
+									class={`h-7 px-2.5 rounded-[4px] font-medium transition-colors cursor-pointer ${
+										vibeWorkType === wt.id
+											? 'bg-teal-500 text-[#0B0B0C] font-semibold'
+											: 'text-text-2 hover:text-text-1'
+									}`}
+								>
+									{wt.label}
+								</button>
+							{/each}
+						</div>
+
+						<button
+							type="button"
+							onclick={() => { vibeMoroccoOnly = !vibeMoroccoOnly; loadVibeCodersData(false); }}
+							class={`h-8 px-3 rounded-[6px] border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+								vibeMoroccoOnly
+									? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+									: 'bg-surface-2 border-border text-text-2 hover:text-text-1'
+							}`}
+						>
+							<CheckCircle2 class="h-3.5 w-3.5" />
+							<span>Morocco / Worldwide OK</span>
+						</button>
+
+						<button
+							type="button"
+							onclick={() => { vibeFreshOnly = !vibeFreshOnly; loadVibeCodersData(false); }}
+							class={`h-8 px-3 rounded-[6px] border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+								vibeFreshOnly
+									? 'bg-brand-500/16 border-brand-500/40 text-brand-300'
+									: 'bg-surface-2 border-border text-text-2 hover:text-text-1'
+							}`}
+						>
+							<Sparkles class="h-3.5 w-3.5" />
+							<span>Fresh Only</span>
+						</button>
+					</div>
+
+					<!-- Clickable Trending Vibe Tools Strip -->
+					{#if vibeStats.topTools && vibeStats.topTools.length > 0}
+						<div class="flex items-center gap-1.5 flex-wrap pt-1 border-t border-border/60">
+							<span class="text-[10px] font-mono uppercase tracking-wider text-text-3 mr-1">
+								Vibe Stack:
+							</span>
+							{#each vibeStats.topTools as toolItem (toolItem.name)}
+								<button
+									type="button"
+									onclick={() => toggleVibeTool(toolItem.name)}
+									class={`h-6 px-2 rounded-[4px] border text-[11px] font-mono inline-flex items-center gap-1 transition-colors cursor-pointer ${
+										vibeToolFilter === toolItem.name
+											? 'bg-teal-500/22 border-teal-400 text-teal-200 font-semibold'
+											: 'bg-surface-2/80 border-border text-text-2 hover:border-teal-400/45 hover:text-teal-300'
+									}`}
+								>
+									<span>{toolItem.name}</span>
+									<span class="text-[10px] text-text-3">{toolItem.count}</span>
+								</button>
+							{/each}
+							{#if vibeToolFilter}
+								<button
+									type="button"
+									onclick={() => toggleVibeTool(vibeToolFilter)}
+									class="h-6 px-2 rounded-[4px] text-[11px] font-mono text-teal-300 hover:underline cursor-pointer"
+								>
+									Clear ×
+								</button>
+							{/if}
+						</div>
+					{/if}
+				</div>
+
+				<!-- Vibe Coders Jobs & Gigs List -->
+				{#if isLoadingVibe}
+					<div class="space-y-3">
+						{#each Array(4) as _}
+							<div class="h-28 rounded-[8px] border border-border bg-surface-1/40 animate-pulse"></div>
+						{/each}
+					</div>
+				{:else if vibeJobs.length > 0}
+					<div class="space-y-2.5">
+						{#each vibeJobs as job, idx (`${job.id}-${idx}`)}
+							<JobCard
+								{job}
+								isSaved={savedJobIds.has(job.id)}
+								onSelect={(j) => (selectedJobForDrawer = j)}
+								onSave={handleSaveJob}
+							/>
+						{/each}
+					</div>
+				{:else}
+					<div class="rounded-[10px] border border-border bg-surface-1 p-12 text-center space-y-3">
+						<Wand2 class="h-8 w-8 text-teal-400/70 mx-auto" />
+						<h3 class="text-sm font-semibold text-text-1">No Vibe Coder listings match this filter</h3>
+						<p class="text-xs text-text-3 max-w-sm mx-auto">
+							Try resetting the stack tool filter or switching back to "All Vibe" to browse all live AI-native builder roles & freelance gigs.
+						</p>
+						<button
+							type="button"
+							onclick={() => {
+								vibeTrack = 'all';
+								vibeWorkType = 'all';
+								vibeMoroccoOnly = false;
+								vibeToolFilter = '';
+								vibeQuery = '';
+								vibeFreshOnly = false;
+								loadVibeCodersData(false);
+							}}
+							class="h-8 px-3 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-1 text-xs font-medium cursor-pointer"
+						>
+							Show All Vibe Coder Roles
+						</button>
+					</div>
+				{/if}
+			</div>
+
+		<!-- TAB 2.5: FREELANCE INTELLIGENCE & COPILOT HUB -->
+		{:else if currentTab === 'freelance'}
+			<FreelanceHub
+				isAuthenticated={Boolean(currentUser)}
+				onRequireAuth={(reason, mode = 'login') => openAuthModal(mode, reason)}
+			/>
 
 		<!-- TAB 3: APPLICATION TRACKER (KANBAN) -->
 		{:else if currentTab === 'tracker'}
@@ -562,19 +1553,21 @@
 					</div>
 				{/if}
 			</div>
+		{:else if currentTab === 'admin' && currentUser?.role === 'admin'}
+			<AdminDashboard />
 		{/if}
-	</main>
+		</main>
+	</div>
 
 	<!-- Slide-Over Job Detail Drawer -->
 	<JobDrawer
 		job={selectedJobForDrawer}
 		isSaved={selectedJobForDrawer ? savedJobIds.has(selectedJobForDrawer.id) : false}
+		isAuthenticated={!!currentUser}
 		onClose={() => (selectedJobForDrawer = null)}
 		onSave={handleSaveJob}
-		onOpenCvStudio={(j) => {
-			selectedJobForStudio = j;
-			selectedJobForDrawer = null;
-		}}
+		onOpenCvStudio={handleOpenCvStudio}
+		onRequireAuth={(reason, mode = 'login') => openAuthModal(mode, reason)}
 	/>
 
 	<!-- Tailored CV Studio Modal -->
@@ -598,10 +1591,33 @@
 	<!-- Authentication Modal -->
 	<AuthModal
 		isOpen={isAuthModalOpen}
-		onClose={() => (isAuthModalOpen = false)}
-		onAuthSuccess={(user) => {
+		initialMode={authModalMode}
+		reason={authModalReason}
+		onClose={() => {
+			isAuthModalOpen = false;
+			authModalReason = '';
+			pendingAuthAction = null;
+		}}
+		onAuthSuccess={async (user) => {
+			const action = pendingAuthAction;
+			pendingAuthAction = null;
+			authModalReason = '';
 			currentUser = user;
-			loadInitialUserData();
+			await loadInitialUserData();
+			loadJobsData();
+			if (action) action();
+		}}
+	/>
+
+	<!-- Account API Keys, Security & Active Sessions Modal -->
+	<AccountModal
+		isOpen={isAccountModalOpen}
+		user={currentUser}
+		initialTab={accountModalTab}
+		onClose={() => (isAccountModalOpen = false)}
+		onApiKeysUpdated={(s) => (apiKeyStatus = s)}
+		onSignedOut={() => {
+			clearLocalSessionState();
 			loadJobsData();
 		}}
 	/>
