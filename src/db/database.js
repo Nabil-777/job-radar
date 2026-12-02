@@ -2,11 +2,8 @@ const Database = require('better-sqlite3');
 const path = require('path');
 const fs = require('fs');
 
-const DATA_DIR = path.join(__dirname, '..', '..', 'data');
-if (!fs.existsSync(DATA_DIR)) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-}
-
+const IS_VERCEL = process.env.VERCEL === '1';
+const DATA_DIR = IS_VERCEL ? '/tmp' : path.join(__dirname, '..', '..', 'data');
 const DB_PATH = process.env.DB_PATH || path.join(DATA_DIR, 'jobradar.db');
 if (DB_PATH !== ':memory:') {
   const dir = path.dirname(DB_PATH);

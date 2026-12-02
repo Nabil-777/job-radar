@@ -40,6 +40,10 @@ const adminRoutes = require('./src/routes/admin.routes');
 const app = express();
 const PORT = process.env.PORT || 4000;
 
+if (process.env.VERCEL === '1') {
+  app.set('trust proxy', 1);
+}
+
 // Request ID tracking
 app.use(requestIdMiddleware);
 
@@ -59,10 +63,19 @@ app.use(helmet({
   crossOriginEmbedderPolicy: false
 }));
 
-const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:4000').split(',').map(s => s.trim());
+const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:4000')
+  .split(',')
+  .map(s => s.trim())
+  .filter(Boolean);
+for (const vercelHost of [process.env.VERCEL_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.VERCEL_BRANCH_URL]) {
+  if (vercelHost) {
+    const origin = vercelHost.startsWith('http') ? vercelHost : `https://${vercelHost}`;
+    if (!allowedOrigins.includes(origin)) allowedOrigins.push(origin);
+  }
+}
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) {
+    if (!origin || allowedOrigins.includes(origin) || (process.env.VERCEL === '1' && /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin))) {
       callback(null, true);
     } else {
       callback(new Error('Not allowed by CORS'));
