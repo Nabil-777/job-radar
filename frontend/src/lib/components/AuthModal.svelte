@@ -25,17 +25,21 @@
 	let fullName = $state<string>('');
 	let showPassword = $state<boolean>(false);
 	let isLoading = $state<boolean>(false);
+	let errorMessage = $state<string>('');
 
 	$effect(() => {
 		if (isOpen) {
 			mode = initialMode;
+			errorMessage = '';
 		}
 	});
 
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
+		errorMessage = '';
 		if (mode === 'register' && password.length < 8) {
-			toast.error('Password must be at least 8 characters long');
+			errorMessage = 'Password must be at least 8 characters long';
+			toast.error(errorMessage);
 			return;
 		}
 		isLoading = true;
@@ -43,17 +47,18 @@
 		try {
 			let result;
 			if (mode === 'login') {
-				result = await loginUser(email, password);
+				result = await loginUser(email.trim(), password);
 				toast.success('Welcome back!');
 			} else {
-				result = await registerUser(email, password, fullName);
+				result = await registerUser(email.trim(), password, fullName.trim());
 				toast.success('Account created successfully!');
 			}
 			password = '';
 			onAuthSuccess(result.user);
 			onClose();
 		} catch (err: any) {
-			toast.error(err.message || 'Authentication failed');
+			errorMessage = err.message || 'Authentication failed';
+			toast.error(errorMessage);
 		} finally {
 			isLoading = false;
 		}
@@ -149,6 +154,11 @@
 
 		<!-- Auth Form -->
 		<form onsubmit={handleSubmit} class="space-y-3.5 text-xs">
+			{#if errorMessage}
+				<div role="alert" class="rounded-[6px] border border-red-500/40 bg-red-500/10 px-3 py-2 text-[11px] text-red-300">
+					{errorMessage}
+				</div>
+			{/if}
 			{#if mode === 'register'}
 				<div class="space-y-1">
 					<label for="auth-modal-fullname" class="font-mono text-[11px] text-text-3 block">Full Name</label>

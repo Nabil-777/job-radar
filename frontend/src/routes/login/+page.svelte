@@ -21,6 +21,7 @@
 	let password = $state<string>('');
 	let showPassword = $state<boolean>(false);
 	let isLoading = $state<boolean>(false);
+	let errorMessage = $state<string>('');
 	let nextUrl = $state<string>('/');
 
 	function getSafeNext(): string {
@@ -40,13 +41,15 @@
 
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
+		errorMessage = '';
 		isLoading = true;
 		try {
-			await loginUser(email, password);
+			await loginUser(email.trim(), password);
 			toast.success('Welcome back to JobRadar!');
 			goto(nextUrl);
 		} catch (err: any) {
-			toast.error(err.message || 'Invalid email or password');
+			errorMessage = err.message || 'Invalid email or password';
+			toast.error(errorMessage);
 		} finally {
 			isLoading = false;
 		}
@@ -162,6 +165,11 @@
 				</div>
 
 				<form onsubmit={handleSubmit} class="space-y-4 text-xs">
+					{#if errorMessage}
+						<div role="alert" class="rounded-[6px] border border-red-500/40 bg-red-500/10 px-3 py-2 text-[11px] text-red-300">
+							{errorMessage}
+						</div>
+					{/if}
 					<div class="space-y-1.5">
 						<label for="login-email" class="font-mono text-[11px] text-text-3 block">Email Address</label>
 						<div class="relative">

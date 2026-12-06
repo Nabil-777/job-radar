@@ -686,7 +686,8 @@ export async function getMeDetails(): Promise<MeResponse | null> {
 		user: data.user,
 		profile: data.profile || null,
 		activeSessionsCount: data.activeSessionsCount ?? 1,
-		sessions: data.sessions || []
+		sessions: data.sessions || [],
+		apiKeyStatus: data.apiKeyStatus
 	};
 }
 
