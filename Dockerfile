@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Stage 1: Build & Dependencies
-FROM node:20-slim AS builder
+FROM node:22-slim AS builder
 
 WORKDIR /app
 
@@ -20,7 +20,7 @@ COPY package*.json ./
 RUN npm ci --omit=dev
 
 # Stage 2: Build SvelteKit Frontend
-FROM node:20-slim AS frontend-builder
+FROM node:22-slim AS frontend-builder
 
 WORKDIR /app/frontend
 
@@ -31,7 +31,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # Stage 3: Production Runtime (Lean, Non-Root)
-FROM node:20-slim AS runner
+FROM node:22-slim AS runner
 
 WORKDIR /app
 
