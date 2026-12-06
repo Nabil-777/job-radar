@@ -22,6 +22,7 @@
 	let confirmPassword = $state<string>('');
 	let showPassword = $state<boolean>(false);
 	let isLoading = $state<boolean>(false);
+	let errorMessage = $state<string>('');
 	let nextUrl = $state<string>('/');
 
 	const passwordStrength = $derived.by(() => {
@@ -54,26 +55,31 @@
 
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
+		errorMessage = '';
 		if (fullName.trim().length < 2) {
-			toast.error('Please enter your full name (min 2 characters)');
+			errorMessage = 'Please enter your full name (min 2 characters)';
+			toast.error(errorMessage);
 			return;
 		}
 		if (password.length < 8) {
-			toast.error('Password must be at least 8 characters long');
+			errorMessage = 'Password must be at least 8 characters long';
+			toast.error(errorMessage);
 			return;
 		}
 		if (password !== confirmPassword) {
-			toast.error('Passwords do not match');
+			errorMessage = 'Passwords do not match';
+			toast.error(errorMessage);
 			return;
 		}
 
 		isLoading = true;
 		try {
-			await registerUser(email, password, fullName.trim());
+			await registerUser(email.trim(), password, fullName.trim());
 			toast.success('Account created! Welcome to JobRadar.');
 			goto(nextUrl);
 		} catch (err: any) {
-			toast.error(err.message || 'Registration failed');
+			errorMessage = err.message || 'Registration failed';
+			toast.error(errorMessage);
 		} finally {
 			isLoading = false;
 		}
@@ -170,6 +176,11 @@
 				</div>
 
 				<form onsubmit={handleSubmit} class="space-y-3.5 text-xs">
+					{#if errorMessage}
+						<div role="alert" class="rounded-[6px] border border-red-500/40 bg-red-500/10 px-3 py-2 text-[11px] text-red-300">
+							{errorMessage}
+						</div>
+					{/if}
 					<div class="space-y-1">
 						<label for="signup-fullname" class="font-mono text-[11px] text-text-3 block">Full Name</label>
 						<div class="relative">

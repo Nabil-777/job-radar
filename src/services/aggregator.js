@@ -16,6 +16,9 @@ const { searchRemotive } = require('./scrapers/remotiveService');
 const { searchRemoteOK } = require('./scrapers/remoteokService');
 const { searchArbeitnow } = require('./scrapers/arbeitnowService');
 const { searchHackerNews } = require('./scrapers/hackerNewsService');
+const { searchWorkingNomads } = require('./scrapers/workingNomadsService');
+const { searchLandingJobs } = require('./scrapers/landingJobsService');
+const { searchSwissDevJobs } = require('./scrapers/swissDevJobsService');
 const { searchEmploiMa } = require('./scrapers/emploiMaService');
 const { searchCustomProviders } = require('./customProvidersService');
 const { scraperHealthService } = require('./scraperHealthService');
@@ -399,7 +402,40 @@ async function searchJobs(options = {}) {
       wrapProvider('Hacker News', () => searchHackerNews({
         keywords: cleanKw,
         experienceLevel,
-        limit: Math.min(limit, 10)
+        limit: Math.min(limit, 15)
+      }))
+    );
+  }
+
+  // 18b. WorkingNomads API (Global Remote Startups)
+  if ((source === 'all' || source === 'workingnomads') && (!isMorocco || isRemoteOnly)) {
+    tasks.push(
+      wrapProvider('WorkingNomads', () => searchWorkingNomads({
+        keywords: cleanKw,
+        experienceLevel,
+        limit: Math.min(limit, 20)
+      }))
+    );
+  }
+
+  // 18c. Landing.jobs API (Europe Tech & Relocation)
+  if ((source === 'all' || source === 'landingjobs') && (!isMorocco || isRemoteOnly)) {
+    tasks.push(
+      wrapProvider('Landing.jobs (EU)', () => searchLandingJobs({
+        keywords: cleanKw,
+        experienceLevel,
+        limit: Math.min(limit, 20)
+      }))
+    );
+  }
+
+  // 18d. SwissDevJobs Feed (Switzerland Tech)
+  if ((source === 'all' || source === 'swissdevjobs') && (!isMorocco || isRemoteOnly)) {
+    tasks.push(
+      wrapProvider('SwissDevJobs', () => searchSwissDevJobs({
+        keywords: cleanKw,
+        experienceLevel,
+        limit: Math.min(limit, 15)
       }))
     );
   }

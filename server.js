@@ -40,7 +40,7 @@ const adminRoutes = require('./src/routes/admin.routes');
 const app = express();
 const PORT = process.env.PORT || 4000;
 
-if (process.env.VERCEL === '1') {
+if (process.env.VERCEL === '1' || process.env.RAILWAY_ENVIRONMENT || process.env.NODE_ENV === 'production') {
   app.set('trust proxy', 1);
 }
 
@@ -67,9 +67,14 @@ const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:4000')
   .split(',')
   .map(s => s.trim())
   .filter(Boolean);
-for (const vercelHost of [process.env.VERCEL_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.VERCEL_BRANCH_URL]) {
-  if (vercelHost) {
-    const origin = vercelHost.startsWith('http') ? vercelHost : `https://${vercelHost}`;
+for (const host of [
+  process.env.VERCEL_URL,
+  process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  process.env.VERCEL_BRANCH_URL,
+  process.env.RAILWAY_PUBLIC_DOMAIN
+]) {
+  if (host) {
+    const origin = host.startsWith('http') ? host : `https://${host}`;
     if (!allowedOrigins.includes(origin)) allowedOrigins.push(origin);
   }
 }
