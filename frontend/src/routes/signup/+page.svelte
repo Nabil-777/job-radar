@@ -100,7 +100,7 @@
 </script>
 
 <svelte:head>
-	<title>Create Free Account — JobRadar</title>
+	<title>Create Free Account — JobRadar Maroc</title>
 </svelte:head>
 
 <div class="min-h-screen bg-surface-0 flex flex-col">
