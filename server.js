@@ -47,6 +47,15 @@ if (process.env.VERCEL === '1' || process.env.RAILWAY_ENVIRONMENT || process.env
 // Request ID tracking
 app.use(requestIdMiddleware);
 
+// Prevent search engines from indexing the direct Railway API host as a duplicate of the canonical Vercel URL
+app.use((req, res, next) => {
+  const host = String(req.headers.host || '').toLowerCase();
+  if (host.endsWith('.up.railway.app')) {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  }
+  next();
+});
+
 // Security Middleware (P0 Task 3: Content Security Policy)
 app.use(helmet({
   contentSecurityPolicy: {

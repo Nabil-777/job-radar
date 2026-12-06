@@ -70,7 +70,7 @@
 </script>
 
 <svelte:head>
-	<title>Sign In — JobRadar</title>
+	<title>Sign In — JobRadar Maroc</title>
 </svelte:head>
 
 <div class="min-h-screen bg-surface-0 flex flex-col">

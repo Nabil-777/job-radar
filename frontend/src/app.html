@@ -1,10 +1,118 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="fr" class="dark">
 	<head>
 		<meta charset="utf-8" />
 		<link rel="icon" href="%sveltekit.assets%/favicon.svg" />
-		<title>JobRadar — Precision Opportunity Intelligence</title>
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="theme-color" content="#09090b" />
+
+		<!-- Primary SEO Meta -->
+		<title>JobRadar Maroc — Stage PFE Informatique, AI &amp; Remote Tech Jobs</title>
+		<meta
+			name="description"
+			content="Aggregateur gratuit d'offres Stage PFE Informatique au Maroc (Casablanca, Rabat, Tanger, Oujda) et jobs Remote Software, AI & DevOps. Matching CV ATS et suivi Kanban."
+		/>
+		<meta
+			name="keywords"
+			content="stage PFE informatique Maroc, emploi developpeur Maroc, stage PFE Casablanca, stage PFE Rabat, AI engineer Morocco, remote software engineer Morocco, JobRadar, ATS CV matcher, offres tech Maroc, remote developer North Africa"
+		/>
+		<meta name="author" content="Nabil Baghoughi" />
+		<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+		<link rel="canonical" href="https://job-radar-five-lake.vercel.app/" />
+
+		<!-- Open Graph (LinkedIn, Facebook, Discord, WhatsApp) -->
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="JobRadar Maroc" />
+		<meta property="og:locale" content="fr_MA" />
+		<meta property="og:locale:alternate" content="en_US" />
+		<meta property="og:url" content="https://job-radar-five-lake.vercel.app/" />
+		<meta property="og:title" content="JobRadar Maroc — Stage PFE Informatique, AI &amp; Remote Tech Jobs" />
+		<meta
+			property="og:description"
+			content="Aggregateur temps reel de 22+ plateformes tech (Maroc &amp; International Remote), matching CV PDF par IA (0-100%), Studio CV ATS et Kanban de suivi candidatures."
+		/>
+		<meta property="og:image" content="https://job-radar-five-lake.vercel.app/og-image.png" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content="JobRadar Maroc — Stage PFE Informatique, AI & Remote Tech Jobs" />
+
+		<!-- Twitter / X Card -->
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content="JobRadar Maroc — Stage PFE Informatique, AI &amp; Remote Tech Jobs" />
+		<meta
+			name="twitter:description"
+			content="22+ sources d'offres tech Maroc &amp; Remote mondial, matching CV ATS multi-LLM et tracker Kanban gratuit pour ingenieurs et etudiants PFE."
+		/>
+		<meta name="twitter:image" content="https://job-radar-five-lake.vercel.app/og-image.png" />
+
+		<!-- Structured Data (Schema.org JSON-LD) -->
+		<script type="application/ld+json">
+			{
+				"@context": "https://schema.org",
+				"@graph": [
+					{
+						"@type": "WebSite",
+						"@id": "https://job-radar-five-lake.vercel.app/#website",
+						"url": "https://job-radar-five-lake.vercel.app/",
+						"name": "JobRadar Maroc",
+						"description": "Aggregateur gratuit d'offres Stage PFE Informatique au Maroc et jobs Remote Software Engineering, AI & DevOps.",
+						"inLanguage": ["fr-MA", "en-US"],
+						"potentialAction": {
+							"@type": "SearchAction",
+							"target": "https://job-radar-five-lake.vercel.app/?q={search_term_string}",
+							"query-input": "required name=search_term_string"
+						}
+					},
+					{
+						"@type": "WebApplication",
+						"@id": "https://job-radar-five-lake.vercel.app/#webapp",
+						"name": "JobRadar",
+						"url": "https://job-radar-five-lake.vercel.app/",
+						"applicationCategory": "BusinessApplication",
+						"operatingSystem": "Web",
+						"offers": {
+							"@type": "Offer",
+							"price": "0",
+							"priceCurrency": "MAD"
+						},
+						"creator": {
+							"@type": "Person",
+							"name": "Nabil Baghoughi",
+							"url": "https://github.com/Nabil-777"
+						},
+						"featureList": [
+							"Aggregation de 22+ plateformes d'emploi Maroc & Remote International",
+							"Matching CV PDF (0-100%) et extraction de competences techniques",
+							"Studio CV ATS multi-templates et generation de lettres de motivation",
+							"Tableau Kanban prive de suivi des candidatures"
+						]
+					},
+					{
+						"@type": "FAQPage",
+						"@id": "https://job-radar-five-lake.vercel.app/#faq",
+						"mainEntity": [
+							{
+								"@type": "Question",
+								"name": "Comment trouver un Stage PFE Informatique au Maroc sur JobRadar ?",
+								"acceptedAnswer": {
+									"@type": "Answer",
+									"text": "JobRadar aggrege en temps reel les offres de stage PFE et postes junior informatique au Maroc (Casablanca, Rabat, Tanger, Oujda, Marrakech) depuis LinkedIn, Rekrute, Jobzyn, WeTech, Emploi.ma, Dreamjob et les ESN majeures, avec un filtrage par domaine (Full-Stack, IA, DevOps, Cybersecurite)."
+								}
+							},
+							{
+								"@type": "Question",
+								"name": "Est-ce que JobRadar propose aussi des offres Remote a l'international ?",
+								"acceptedAnswer": {
+									"@type": "Answer",
+									"text": "Oui. JobRadar inclut des flux internationaux tels que Hacker News Who is Hiring, Y Combinator, Remotive, RemoteOK, WorkingNomads, Himalayas, Jobicy, Arbeitnow, Landing.jobs (Europe) et SwissDevJobs, avec filtrage des postes accessibles depuis le Maroc."
+								}
+							}
+						]
+					}
+				]
+			}
+		</script>
+
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<!-- Instrument Serif italic editorial accent from Google Fonts. Geist is self-hosted. -->
@@ -13,5 +121,18 @@
 	</head>
 	<body data-sveltekit-preload-data="hover" class="bg-canvas text-text-1 antialiased selection:bg-brand-500/25 selection:text-brand-300 min-h-screen">
 		<div style="display: contents">%sveltekit.body%</div>
+		<noscript>
+			<main style="max-width:860px;margin:40px auto;padding:24px;font-family:sans-serif;color:#e4e4e7;">
+				<h1>JobRadar Maroc — Stage PFE Informatique, AI &amp; Remote Software Jobs</h1>
+				<p>
+					JobRadar est une plateforme gratuite d'aggregation d'offres Stage PFE Informatique, emplois Junior Software Engineer, AI/ML, DevOps et Cybersecurite au Maroc (Casablanca, Rabat, Tanger, Oujda, Marrakech) et en Remote a l'international.
+				</p>
+				<h2>Sources aggregees en temps reel (22+ portails)</h2>
+				<p>
+					Maroc : LinkedIn, Indeed, Rekrute, Jobzyn, WeTech.ma, Emploi.ma, Talent.com, Dreamjob, ESN Maroc. International &amp; Remote : Hacker News Who is Hiring, Y Combinator, Remotive, RemoteOK, WorkingNomads, Himalayas, Jobicy, WeWorkRemotely, Arbeitnow, Relocate.me, Landing.jobs (Europe), SwissDevJobs.
+				</p>
+				<p>Activez JavaScript pour utiliser le radar temps reel, le matching CV PDF et le tableau Kanban.</p>
+			</main>
+		</noscript>
 	</body>
 </html>
