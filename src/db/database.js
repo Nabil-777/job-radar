@@ -11,13 +11,27 @@ if (DB_PATH !== ':memory:') {
     fs.mkdirSync(dir, { recursive: true });
   }
 }
-const db = new Database(DB_PATH, { timeout: 5000 });
 
-// Enable WAL mode and 5000ms busy timeout for high concurrency and zero locking
-db.pragma('journal_mode = WAL');
-db.pragma('busy_timeout = 5000');
-db.pragma('synchronous = NORMAL');
-db.pragma('foreign_keys = ON');
+function openSqliteHandle() {
+  const handle = new Database(DB_PATH, { timeout: 5000 });
+  // Enable WAL mode and 5000ms busy timeout for high concurrency and zero locking
+  handle.pragma('journal_mode = WAL');
+  handle.pragma('busy_timeout = 5000');
+  handle.pragma('synchronous = NORMAL');
+  handle.pragma('foreign_keys = ON');
+  return handle;
+}
+
+let currentDb = openSqliteHandle();
+
+// Transparent Proxy allows remote persistence sync to atomically hot-swap the
+// underlying SQLite file on cold starts or cross-lambda updates with zero route changes.
+const db = new Proxy({}, {
+  get(_target, prop) {
+    const value = currentDb[prop];
+    return typeof value === 'function' ? value.bind(currentDb) : value;
+  }
+});
 
 function initSchema() {
   db.exec(`
@@ -350,10 +364,46 @@ function initSchema() {
 
 initSchema();
 
+function checkpointAndReadBuffer() {
+  if (DB_PATH === ':memory:') return null;
+  try {
+    currentDb.pragma('wal_checkpoint(TRUNCATE)');
+  } catch (e) {}
+  if (!fs.existsSync(DB_PATH)) return null;
+  return fs.readFileSync(DB_PATH);
+}
+
+function replaceDatabaseFromBuffer(buffer) {
+  if (DB_PATH === ':memory:' || !Buffer.isBuffer(buffer) || buffer.length < 100) {
+    return false;
+  }
+  // Verify SQLite magic header ("SQLite format 3\0")
+  if (buffer.subarray(0, 16).toString('utf8') !== 'SQLite format 3\0') {
+    return false;
+  }
+  const tmpFile = `${DB_PATH}.incoming.${process.pid}`;
+  fs.writeFileSync(tmpFile, buffer);
+  try {
+    currentDb.close();
+  } catch (e) {}
+  for (const suffix of ['-wal', '-shm']) {
+    const sidecar = `${DB_PATH}${suffix}`;
+    if (fs.existsSync(sidecar)) {
+      try { fs.unlinkSync(sidecar); } catch (e) {}
+    }
+  }
+  fs.renameSync(tmpFile, DB_PATH);
+  currentDb = openSqliteHandle();
+  initSchema();
+  return true;
+}
+
 module.exports = {
   db,
   DB_PATH,
   getDb: () => db,
+  checkpointAndReadBuffer,
+  replaceDatabaseFromBuffer,
   // Helper to execute work inside a SQLite transaction
   transaction: (fn) => db.transaction(fn)
 };

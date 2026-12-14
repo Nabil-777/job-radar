@@ -15,6 +15,7 @@ const openapiSpec = require('./src/docs/openapi.json');
 
 // Database initialization & legacy migration
 const { db, DB_PATH } = require('./src/db/database');
+const { remotePersistenceMiddleware, getPersistenceMode } = require('./src/db/remoteSync');
 const { runMigration } = require('./src/db/migrateJson');
 runMigration();
 
@@ -136,6 +137,9 @@ app.use('/api/cover-letter/', aiLimiter);
 
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true, limit: '5mb' }));
+
+// Serverless Remote SQLite Persistence Sync (Supabase Storage or Vercel Blob)
+app.use('/api', remotePersistenceMiddleware);
 // Serve Frontend: SvelteKit 5 production build if available, fallback to legacy public
 const frontendBuildDir = path.join(__dirname, 'frontend', 'build');
 const publicDir = path.join(__dirname, 'public');
@@ -171,6 +175,7 @@ app.get('/api/health', (req, res) => {
     version: '2.0.0',
     uptime: process.uptime(),
     database: 'connected',
+    persistence: getPersistenceMode(),
     timestamp: new Date().toISOString()
   });
 });
