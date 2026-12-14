@@ -6,6 +6,7 @@ const { searchWeTech } = require('./scrapers/wetechService');
 const { searchMoroccoESNs, TOP_MOROCCO_ESNS } = require('./scrapers/esnMoroccoService');
 const { searchTalentMorocco } = require('./scrapers/talentMoroccoService');
 const { searchDreamjob } = require('./scrapers/dreamjobService');
+const { searchJoblia } = require('./scrapers/jobliaService');
 const { searchSimplify } = require('./scrapers/simplifyService');
 const { searchRelocate } = require('./scrapers/relocateService');
 const { searchYCJobs } = require('./scrapers/ycJobStoriesService');
@@ -295,6 +296,17 @@ async function searchJobs(options = {}) {
     );
   }
 
+  // 8b. Joblia.ma (Moroccan PFE, Startups & UM6P Private ATS Links)
+  if ((source === 'all' || source === 'joblia') && (isMorocco || location === 'Worldwide')) {
+    tasks.push(
+      wrapProvider('Joblia.ma', () => searchJoblia({
+        keywords: moroccoKw,
+        experienceLevel,
+        limit: Math.min(limit, isMorocco ? 20 : 12)
+      }))
+    );
+  }
+
   // 9. GitHub Tech Index / SimplifyJobs (2,400+ Internships & New Grad)
   if ((source === 'all' || source === 'simplify' || source === 'github') && (!isMorocco || isRemoteOnly)) {
     tasks.push(
@@ -521,6 +533,7 @@ async function searchJobs(options = {}) {
       indeed: uniqueJobs.filter(j => j.source.includes('Indeed')).length,
       talentMorocco: uniqueJobs.filter(j => j.source.includes('Talent.com')).length,
       dreamjob: uniqueJobs.filter(j => j.source.includes('Dreamjob')).length,
+      joblia: uniqueJobs.filter(j => j.source.includes('Joblia')).length,
       jobzyn: uniqueJobs.filter(j => j.source.includes('Jobzyn')).length,
       wetech: uniqueJobs.filter(j => j.source.includes('WeTech')).length,
       esnMorocco: uniqueJobs.filter(j => j.source.includes('Morocco Top ESN')).length,
