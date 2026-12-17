@@ -278,9 +278,9 @@ function initSchema() {
     db.prepare("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'").run();
   } catch (e) {}
 
-  // Ensure owner account is always promoted to admin (configurable via ADMIN_EMAIL)
+  // Ensure owner account is always promoted to admin when ADMIN_EMAIL is configured
   try {
-    const adminEmail = String(process.env.ADMIN_EMAIL || 'nabilbaghoughi3@gmail.com').trim().toLowerCase();
+    const adminEmail = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
     if (adminEmail) {
       db.prepare("UPDATE users SET role = 'admin' WHERE lower(email) = ? AND role != 'admin'").run(adminEmail);
     }

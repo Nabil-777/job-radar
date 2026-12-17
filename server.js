@@ -90,7 +90,7 @@ for (const host of [
 }
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin) || (process.env.VERCEL === '1' && /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin))) {
+    if (!origin || allowedOrigins.includes(origin) || (process.env.VERCEL === '1' && /^https:\/\/job-radar(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(origin))) {
       callback(null, true);
     } else {
       callback(new Error('Not allowed by CORS'));

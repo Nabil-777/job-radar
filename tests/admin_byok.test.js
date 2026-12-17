@@ -35,8 +35,9 @@ describe('Admin RBAC, Admin Dashboard & Strict BYOK API Key Isolation', () => {
     }
   });
 
-  it('auto-promotes owner account (nabilbaghoughi3@gmail.com) to admin if present in DB', () => {
-    const ownerEmail = String(process.env.ADMIN_EMAIL || 'nabilbaghoughi3@gmail.com').trim().toLowerCase();
+  it('auto-promotes configured ADMIN_EMAIL owner account to admin if present in DB', () => {
+    const ownerEmail = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+    if (!ownerEmail) return;
     const row = db.prepare('SELECT id, email, role FROM users WHERE lower(email) = ?').get(ownerEmail);
     if (row) {
       assert.equal(row.role, 'admin');

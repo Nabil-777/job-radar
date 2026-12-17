@@ -55,3 +55,45 @@ test('calculateMatchScore lowers score when key required skills are missing', ()
   assert.ok(match.matchScore < 50, `Expected low match score, got ${match.matchScore}`);
   assert.ok(match.missingSkills.includes('cybersecurity') || match.missingSkills.includes('wireshark'));
 });
+
+test('calculateMatchScore avoids substring false positives (JavaScript != Java, Go != MongoDB, C != React)', () => {
+  const profile = {
+    skills_json: JSON.stringify(['JavaScript', 'Go', 'React', 'C']),
+    location: 'France'
+  };
+
+  const job = {
+    title: 'Backend Engineer (Java, MongoDB, Rust)',
+    description: 'We need strong Java, MongoDB, Rust, and Docker experience.',
+    experienceLevel: 'senior',
+    location: 'Germany',
+    tags: ['java', 'mongodb', 'rust', 'docker']
+  };
+
+  const match = calculateMatchScore(job, profile);
+  assert.deepEqual(match.matchedSkills, [], `Expected 0 false-positive matches, got ${JSON.stringify(match.matchedSkills)}`);
+  assert.ok(match.missingSkills.includes('java'));
+  assert.ok(match.missingSkills.includes('mongodb'));
+  assert.ok(match.missingSkills.includes('rust'));
+  assert.ok(match.matchScore <= 45, `Expected low match score without false positives, got ${match.matchScore}`);
+});
+
+test('calculateMatchScore resolves explicit canonical aliases accurately (JS, TS, Golang, Postgres, K8s)', () => {
+  const profile = {
+    skills_json: JSON.stringify(['JS', 'TS', 'Golang', 'Postgres', 'K8s', 'NodeJS']),
+    location: 'Morocco'
+  };
+
+  const job = {
+    title: 'Full-Stack Platform Engineer',
+    description: 'Build services with JavaScript, TypeScript, Go, PostgreSQL, Kubernetes, and Node.js.',
+    experienceLevel: 'junior',
+    location: 'Remote',
+    tags: ['javascript', 'typescript', 'go', 'postgresql', 'kubernetes', 'node.js']
+  };
+
+  const match = calculateMatchScore(job, profile);
+  assert.equal(match.missingSkills.length, 0, `Expected 0 missing skills, got ${JSON.stringify(match.missingSkills)}`);
+  assert.ok(match.matchedSkills.length >= 6);
+  assert.ok(match.matchScore >= 90, `Expected score >= 90, got ${match.matchScore}`);
+});

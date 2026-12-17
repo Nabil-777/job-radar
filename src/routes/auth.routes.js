@@ -88,8 +88,8 @@ router.post('/signup', async (req, res) => {
 
     // Insert user + starter profile into SQLite inside an atomic transaction
     // Always enforce role = 'user' on signup unless email matches the configured owner ADMIN_EMAIL
-    const ownerAdminEmail = String(process.env.ADMIN_EMAIL || 'nabilbaghoughi3@gmail.com').trim().toLowerCase();
-    const assignedRole = email === ownerAdminEmail ? 'admin' : 'user';
+    const ownerAdminEmail = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+    const assignedRole = ownerAdminEmail && email === ownerAdminEmail ? 'admin' : 'user';
     const createUserAndProfile = db.transaction(() => {
       db.prepare(`
         INSERT INTO users (id, email, password_hash, full_name, role, created_at, updated_at)

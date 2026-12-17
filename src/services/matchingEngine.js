@@ -14,6 +14,31 @@ function extractSkillsFromText(text) {
 }
 
 /**
+ * Canonicalizes a list of user-provided skill strings into a lowercase Set
+ * using exact alias resolution + safe word-boundary taxonomy extraction.
+ * Never uses raw substring matching (prevents JavaScript->Java, Go->MongoDB, C->React).
+ */
+function canonicalizeUserSkills(rawSkills) {
+  const canonical = new Set();
+  for (const entry of rawSkills) {
+    if (!entry || typeof entry !== 'string') continue;
+    const trimmed = entry.trim();
+    if (!trimmed) continue;
+
+    // 1. Direct canonical alias normalization (e.g. "JS" -> "javascript", "Golang" -> "go")
+    const direct = normalizeSkillName(trimmed).toLowerCase();
+    if (direct) canonical.add(direct);
+
+    // 2. Safe boundary extraction for compound labels (e.g. "JavaScript (ES6+)", "C/C++", "Next.js / NestJS")
+    const { allDetected } = extractTaxonomySkills(trimmed);
+    for (const detected of allDetected) {
+      canonical.add(detected.toLowerCase());
+    }
+  }
+  return canonical;
+}
+
+/**
  * Calculates a 0-100% Match Score between a job and a candidate user profile
  */
 function calculateMatchScore(job, userProfile) {
@@ -50,8 +75,8 @@ function calculateMatchScore(job, userProfile) {
     } catch (e) {}
   }
 
-  // Canonicalize user skills to lowercase
-  const userSkillsCanonical = new Set(userSkills.map(s => s.toLowerCase().trim()));
+  // Canonicalize user skills via taxonomy + explicit alias map (no substring false positives)
+  const userSkillsCanonical = canonicalizeUserSkills(userSkills);
 
   // Extract job skills from tags, title and description
   const jobTags = Array.isArray(job.tags) ? job.tags : (Array.isArray(job.tags_json) ? job.tags_json : []);
@@ -67,8 +92,8 @@ function calculateMatchScore(job, userProfile) {
     skillPoints = 35;
   } else {
     for (const skill of jobSkills) {
-      const lower = skill.toLowerCase();
-      if (userSkillsCanonical.has(lower) || Array.from(userSkillsCanonical).some(us => us.includes(lower) || lower.includes(us))) {
+      const canonicalSkill = normalizeSkillName(skill).toLowerCase();
+      if (userSkillsCanonical.has(canonicalSkill)) {
         matchedSkills.push(skill);
       } else {
         missingSkills.push(skill);

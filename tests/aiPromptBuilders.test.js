@@ -96,7 +96,7 @@ describe('Task 10: AI Services & Custom Providers Unit Tests', () => {
         fullName: 'Nabil Baghoughi',
         headline: 'Full-Stack Developer',
         email: 'nabil@example.ma',
-        phone: '+212 708269104',
+        phone: '+212 600-000000',
         location: 'Oujda, Morocco',
         links: { github: 'https://github.com/Nabil-777' }
       },
