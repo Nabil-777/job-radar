@@ -73,16 +73,22 @@
 	);
 </script>
 
+<svelte:window onkeydown={(e) => { if (isOpen && e.key === 'Escape') onClose(); }} />
+
 {#if isOpen}
 	<div
-		role="button"
-		tabindex="0"
+		aria-hidden="true"
 		onclick={onClose}
-		onkeydown={(e) => { if (e.key === 'Escape') onClose(); }}
-		class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm"
+		class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm"
 	></div>
 
-	<div class="fixed inset-x-4 top-20 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[500px] z-50 rounded-[10px] border border-border bg-surface-1 p-6 shadow-2xl space-y-5 animate-in zoom-in-95 duration-150">
+	<div class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 pointer-events-none">
+		<div
+			role="dialog"
+			aria-modal="true"
+			aria-label="Upload and Parse CV"
+			class="pointer-events-auto w-full max-w-[500px] max-h-[90vh] overflow-y-auto rounded-[10px] border border-border bg-surface-1 p-6 shadow-2xl space-y-5 animate-in zoom-in-95 duration-150"
+		>
 		<div class="flex items-center justify-between">
 			<div class="flex items-center gap-2.5">
 				<div class="h-8 w-8 rounded-[6px] bg-brand-500/10 border border-brand-500/20 flex items-center justify-center text-brand-400">
@@ -96,7 +102,8 @@
 			<button
 				type="button"
 				onclick={onClose}
-				class="h-8 w-8 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1 inline-flex items-center justify-center transition-colors"
+				aria-label="Close upload modal"
+				class="h-8 w-8 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1 inline-flex items-center justify-center transition-colors cursor-pointer"
 			>
 				<X class="h-4 w-4" />
 			</button>
@@ -107,7 +114,7 @@
 			ondragover={(e) => { e.preventDefault(); isDragging = true; }}
 			ondragleave={() => (isDragging = false)}
 			ondrop={onDrop}
-			class={`relative flex flex-col items-center justify-center rounded-[8px] border-2 border-dashed p-8 text-center transition-all cursor-pointer ${
+			class={`relative flex flex-col items-center justify-center rounded-[8px] border-2 border-dashed p-8 text-center transition-colors cursor-pointer ${
 				isDragging
 					? 'border-brand-500 bg-brand-500/5'
 					: 'border-border-strong hover:border-text-3 bg-surface-2/40'
@@ -150,5 +157,6 @@
 				</div>
 			</div>
 		{/if}
+		</div>
 	</div>
 {/if}

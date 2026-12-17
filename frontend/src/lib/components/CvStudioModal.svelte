@@ -49,8 +49,9 @@
 	let boostMode = $state<'skills_and_projects' | 'skills_only'>('skills_and_projects');
 	let customKeywordInput = $state<string>('');
 
-	// Targeted Fitting Project Builder & 100% Auto-Fit Mode (ON by default in Studio)
-	let autoFitMode = $state<boolean>(true);
+	// Targeted Fitting Project Builder & Opportunity Fit Boost (Strict original facts ON by default)
+	let autoFitMode = $state<boolean>(false);
+	let mobileShowControls = $state<boolean>(false);
 	let replaceLeastRelevantProject = $state<boolean>(true);
 	let customProjects = $state<CustomCvProject[]>([]);
 	let isSuggestingProject = $state<boolean>(false);
@@ -317,8 +318,9 @@
 		if (!previewPaneEl || typeof ResizeObserver === 'undefined') return;
 		const updateFit = () => {
 			if (!previewPaneEl) return;
-			const avail = previewPaneEl.clientWidth - 48;
-			fitScale = Math.max(0.5, Math.min(1, Number((avail / 794).toFixed(3))));
+			const pad = previewPaneEl.clientWidth < 520 ? 24 : 48;
+			const avail = Math.max(240, previewPaneEl.clientWidth - pad);
+			fitScale = Math.max(0.32, Math.min(1, Number((avail / 794).toFixed(3))));
 		};
 		updateFit();
 		const ro = new ResizeObserver(updateFit);
@@ -637,26 +639,31 @@
 	}
 </script>
 
+<svelte:window onkeydown={(e) => { if (job && e.key === 'Escape') onClose(); }} />
+
 {#if job}
 	<!-- Backdrop -->
 	<div
-		role="button"
-		tabindex="0"
+		aria-hidden="true"
 		onclick={onClose}
-		onkeydown={(e) => { if (e.key === 'Escape') onClose(); }}
 		class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md transition-opacity"
 	></div>
 
 	<!-- Modal -->
-	<div class="fixed inset-3 sm:inset-6 z-50 rounded-[10px] border border-border bg-surface-1 shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
+	<div
+		role="dialog"
+		aria-modal="true"
+		aria-label={`Tailored CV Studio for ${job.title}`}
+		class="fixed inset-2 sm:inset-5 z-50 rounded-[10px] border border-border bg-surface-1 shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-150"
+	>
 		<!-- Top Bar -->
-		<div class="px-4 sm:px-5 py-3 border-b border-border flex items-center justify-between gap-3 bg-surface-1 flex-wrap">
-			<div class="flex items-center gap-3 min-w-0">
+		<div class="px-3.5 sm:px-5 py-2.5 border-b border-border flex items-center justify-between gap-2.5 bg-surface-1 flex-wrap">
+			<div class="flex items-center gap-2.5 min-w-0 flex-1">
 				<div class="h-8 w-8 rounded-[6px] bg-brand-500/10 border border-brand-500/20 flex items-center justify-center text-brand-400 shrink-0">
 					<FileText class="h-4 w-4" />
 				</div>
 				<div class="min-w-0">
-					<h3 class="text-sm font-semibold text-text-1 truncate">
+					<h3 class="text-xs sm:text-sm font-semibold text-text-1 truncate">
 						Tailored CV Studio — <span class="text-brand-400">{job.title}</span>
 					</h3>
 					<p class="text-[11px] font-mono text-text-3 truncate">
@@ -665,27 +672,41 @@
 				</div>
 			</div>
 
-			<div class="flex items-center gap-1.5 flex-wrap">
-				<!-- Prominent 100% Fit vs Strict Mode Switcher -->
+			<div class="flex items-center gap-1.5 flex-wrap shrink-0">
+				<!-- Mobile Sidebar Toggle -->
+				<button
+					type="button"
+					onclick={() => (mobileShowControls = !mobileShowControls)}
+					class={`md:hidden h-8 px-2.5 rounded-[6px] border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+						mobileShowControls
+							? 'border-brand-500/50 bg-brand-500/15 text-brand-300'
+							: 'border-border bg-surface-2 text-text-1'
+					}`}
+				>
+					<Sliders class="h-3.5 w-3.5" />
+					<span>{mobileShowControls ? 'Preview' : 'Customize'}</span>
+				</button>
+
+				<!-- Strict (Honest) vs Boost Fit Mode Switcher -->
 				<div class="inline-flex items-center rounded-[6px] border border-border bg-surface-2 p-0.5 text-[11px] font-mono">
 					<button
 						type="button"
 						disabled={isGenerating}
-						onclick={() => toggleAutoFitMode(true)}
-						class={`px-2 py-1 rounded-[4px] inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50 ${autoFitMode ? 'bg-emerald-600 text-white font-semibold shadow-sm' : 'text-text-2 hover:text-text-1'}`}
-						title="Automatically adds missing job keywords + a fitting portfolio project at top of Projects"
+						onclick={() => toggleAutoFitMode(false)}
+						class={`px-2 py-1 rounded-[4px] whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50 ${!autoFitMode ? 'bg-surface-3 text-text-1 font-semibold' : 'text-text-2 hover:text-text-1'}`}
+						title="Strict mode: keep only verified original CV facts and projects"
 					>
-						<Zap class="h-3 w-3" />
-						<span>100% Fit</span>
+						Strict
 					</button>
 					<button
 						type="button"
 						disabled={isGenerating}
-						onclick={() => toggleAutoFitMode(false)}
-						class={`px-2 py-1 rounded-[4px] transition-colors cursor-pointer disabled:opacity-50 ${!autoFitMode ? 'bg-surface-3 text-text-1 font-semibold' : 'text-text-2 hover:text-text-1'}`}
-						title="Strict mode: keep only original master CV facts and projects"
+						onclick={() => toggleAutoFitMode(true)}
+						class={`px-2 py-1 rounded-[4px] inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50 ${autoFitMode ? 'bg-emerald-600 text-white font-semibold shadow-sm' : 'text-text-2 hover:text-text-1'}`}
+						title="Boost Fit: suggests a targeted portfolio project & missing keywords"
 					>
-						Strict
+						<Zap class="h-3 w-3" />
+						<span>Boost Fit</span>
 					</button>
 				</div>
 
@@ -755,17 +776,18 @@
 				<button
 					type="button"
 					onclick={onClose}
-					class="h-8 w-8 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1 inline-flex items-center justify-center transition-colors ml-1"
+					aria-label="Close CV Studio"
+					class="h-8 w-8 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1 inline-flex items-center justify-center transition-colors ml-1 cursor-pointer"
 				>
 					<X class="h-4 w-4" />
 				</button>
 			</div>
 		</div>
 
-		<!-- Studio Workspace: Split Screen -->
+		<!-- Studio Workspace: Split Screen (Responsive Toggle on Mobile) -->
 		<div class="flex-1 flex overflow-hidden">
 			<!-- Left Control Sidebar -->
-			<div class="w-80 lg:w-[336px] border-r border-border bg-surface-2/30 flex flex-col shrink-0 hidden md:flex text-xs">
+			<div class={`w-full md:w-80 lg:w-[336px] border-r border-border bg-surface-2/30 flex-col shrink-0 text-xs ${mobileShowControls ? 'flex' : 'hidden md:flex'}`}>
 				<!-- Sidebar Tabs -->
 				<div class="p-2.5 border-b border-border grid grid-cols-2 gap-1 bg-surface-1/60">
 					<button
@@ -900,7 +922,7 @@
 											</div>
 											<div class="h-1.5 w-full rounded-full bg-surface-2 overflow-hidden">
 												<div
-													class={`h-full rounded-full transition-all duration-300 ${atsAnalysis.keywordScore >= 95 ? 'bg-emerald-500' : 'bg-brand-500'}`}
+													class={`h-full rounded-full transition-[width] duration-300 ${atsAnalysis.keywordScore >= 95 ? 'bg-emerald-500' : 'bg-brand-500'}`}
 													style={`width: ${Math.min(100, Math.max(0, atsAnalysis.keywordScore))}%`}
 												></div>
 											</div>
@@ -1283,11 +1305,11 @@
 			</div>
 
 			<!-- Right Preview Pane: A4 Paper Canvas -->
-			<div bind:this={previewPaneEl} class="flex-1 bg-zinc-950/95 overflow-auto p-4 sm:p-6">
+			<div bind:this={previewPaneEl} class={`flex-1 bg-zinc-950/95 overflow-auto p-3 sm:p-6 ${mobileShowControls ? 'hidden md:block' : 'block'}`}>
 				{#if isGenerating}
 					<div class="h-full flex flex-col items-center justify-center gap-3 py-20 text-text-3 font-mono text-xs">
 						<Sparkles class="h-6 w-6 animate-spin text-brand-400" />
-						<span>{autoFitMode ? 'Building 100% tailored CV + fitting project & missing keywords...' : 'Synthesizing tailored ATS resume...'}</span>
+						<span>{autoFitMode ? 'Building boosted CV with targeted project & keywords...' : 'Synthesizing strict ATS resume from your verified CV...'}</span>
 					</div>
 				{:else if generatedHtml}
 					{#if autoFitMode && (customProjects.length > 0 || (atsAnalysis?.injectedKeywords?.length ?? 0) > 0)}
@@ -1296,7 +1318,7 @@
 								<div class="flex items-center gap-2 flex-wrap">
 									<span class="font-mono font-semibold text-emerald-300 inline-flex items-center gap-1">
 										<Zap class="h-3.5 w-3.5" />
-										<span>100% Opportunity Fit Active</span>
+										<span>Opportunity Fit Boost Active</span>
 									</span>
 									{#if typeof atsAnalysis?.keywordScore === 'number'}
 										<span class="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-200">
@@ -1306,7 +1328,7 @@
 								</div>
 								<p class="text-[11px] text-emerald-100/90 truncate">
 									{#if customProjects[0]}
-										Added Fit Project #1: <strong>{customProjects[0].name}</strong>
+										Suggested Fit Project: <strong>{customProjects[0].name}</strong>
 									{/if}
 									{#if atsAnalysis?.injectedKeywords?.length}
 										{customProjects[0] ? ' · ' : ''}Added Keywords: <strong>{atsAnalysis.injectedKeywords.slice(0, 6).join(', ')}</strong>
@@ -1316,15 +1338,15 @@
 							<div class="flex items-center gap-1.5 shrink-0">
 								<button
 									type="button"
-									onclick={() => { sidebarTab = 'tailor'; showProjectEditor = true; }}
-									class="h-7 px-2.5 rounded-[5px] border border-emerald-400/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-[11px] font-medium cursor-pointer"
+									onclick={() => { sidebarTab = 'tailor'; showProjectEditor = true; mobileShowControls = true; }}
+									class="h-7 px-2.5 rounded-[5px] border border-emerald-400/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-[11px] font-medium whitespace-nowrap cursor-pointer"
 								>
 									Edit Fit Project
 								</button>
 								<button
 									type="button"
 									onclick={() => toggleAutoFitMode(false)}
-									class="h-7 px-2 rounded-[5px] border border-border bg-surface-2 hover:bg-surface-3 text-text-2 text-[11px] font-mono cursor-pointer"
+									class="h-7 px-2 rounded-[5px] border border-border bg-surface-2 hover:bg-surface-3 text-text-2 text-[11px] font-mono whitespace-nowrap cursor-pointer"
 								>
 									Strict Mode
 								</button>
@@ -1336,7 +1358,7 @@
 						<div
 							id="cv-print-canvas"
 							bind:this={printCanvasEl}
-							class="select-text outline-none"
+							class="select-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 rounded-sm"
 							contenteditable="true"
 							spellcheck="false"
 						>

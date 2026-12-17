@@ -469,11 +469,14 @@
 
 	// Global Ctrl+K Command Search Reference
 	let cmdSearchInput = $state<HTMLInputElement | null>(null);
+	let activeBoardsCount = $state<number>(23);
+
+	const hasCvProfile = $derived(Boolean(currentUser && userSkills.length > 0));
 
 	const avgMatchScore = $derived(
-		jobs.length > 0
-			? Math.round(jobs.reduce((acc, j) => acc + (j.matchScore || 78), 0) / jobs.length)
-			: 88
+		hasCvProfile && jobs.length > 0
+			? Math.round(jobs.reduce((acc, j) => acc + (j.matchScore || 0), 0) / jobs.length)
+			: null
 	);
 
 	const userInitials = $derived.by(() => {
@@ -488,8 +491,8 @@
 			case 'radar': return 'Discover / Radar Feed';
 			case 'morocco': return 'Discover / Morocco Hub';
 			case 'remote-ma': return 'Discover / Remote MA';
-			case 'vibe-coders': return 'Discover / Vibe Coders Hub';
-			case 'freelance': return 'Discover / Freelance Sniper Hub PRO';
+			case 'vibe-coders': return 'Discover / Vibe Coders';
+			case 'freelance': return 'Discover / Freelance Hub';
 			case 'tracker': return 'Workspace / My Tracker';
 			case 'cv-profile': return 'Workspace / CV & Match DNA';
 			case 'admin': return 'Admin / Command Center';
@@ -497,11 +500,25 @@
 		}
 	});
 
+	const mobileBreadcrumb = $derived.by(() => {
+		switch (currentTab) {
+			case 'radar': return 'Radar Feed';
+			case 'morocco': return 'Morocco Hub';
+			case 'remote-ma': return 'Remote MA';
+			case 'vibe-coders': return 'Vibe Coders';
+			case 'freelance': return 'Freelance Hub';
+			case 'tracker': return 'My Tracker';
+			case 'cv-profile': return 'CV & Match DNA';
+			case 'admin': return 'Admin';
+			default: return 'Radar Feed';
+		}
+	});
+
 	const activeStatusPill = $derived.by(() => {
 		if (currentTab === 'vibe-coders') return `7 Live Feeds · ${hasLoadedVibe ? vibeStats.total : '108'} Active`;
 		if (currentTab === 'freelance') return '5 Multi-Radar Sources · Live';
 		if (currentTab === 'remote-ma') return `Morocco-Eligible · ${hasLoadedRemoteMa ? remoteMaStats.total : 'Live'}`;
-		return '19 Active Boards · Live';
+		return `${activeBoardsCount} Active Boards · Live`;
 	});
 
 	const globalSearchValue = $derived(
@@ -537,6 +554,14 @@
 	onMount(() => {
 		loadJobsData();
 		loadInitialUserData();
+		fetch('/api/health/scrapers')
+			.then((r) => (r.ok ? r.json() : null))
+			.then((data) => {
+				if (Array.isArray(data?.matrix) && data.matrix.length > 0) {
+					activeBoardsCount = data.matrix.length;
+				}
+			})
+			.catch(() => {});
 
 		const onKeyDown = (e: KeyboardEvent) => {
 			if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -737,77 +762,65 @@
 		<div class="pt-3 border-t border-border/60">
 			{#if currentUser}
 				<div class="rounded-[10px] border border-border bg-surface-1 p-3 space-y-2.5">
-					<div class="flex items-center justify-between gap-2">
-						<button
-							type="button"
-							onclick={() => openAccountModal('api-keys')}
-							class="flex items-center gap-2.5 min-w-0 text-left group cursor-pointer"
-							title="API Keys, Security & Active Sessions"
-						>
-							<div class="h-8 w-8 rounded-full bg-brand-500/20 border border-brand-400/40 flex items-center justify-center text-[11px] font-mono font-semibold text-brand-300 shrink-0">
-								{userInitials}
-							</div>
-							<div class="min-w-0">
-								<div class="text-xs font-medium text-text-1 truncate group-hover:text-brand-300 transition-colors flex items-center gap-1">
-									<span class="truncate">{currentUser.fullName || currentUser.email.split('@')[0]}</span>
-									{#if currentUser.role === 'admin'}
-										<span class="rounded bg-amber-500/20 px-1 py-0.2 text-[9px] font-mono text-amber-300 shrink-0">ADMIN</span>
-									{/if}
-								</div>
-								<div class="text-[10.5px] font-mono text-text-3 truncate">
-									{profile?.targetTitle || 'Full-Stack · MA'}
-								</div>
-							</div>
-						</button>
-
-						<div class="flex items-center gap-0.5 shrink-0">
-							<button
-								type="button"
-								onclick={() => openAccountModal('api-keys')}
-								class="h-7 w-7 rounded-[6px] hover:bg-surface-2 text-amber-400 hover:text-amber-300 inline-flex items-center justify-center transition-colors cursor-pointer"
-								title="Enter Your API Keys"
-								aria-label="Enter Your API Keys"
-							>
-								<Key class="h-3.5 w-3.5" />
-							</button>
-							<button
-								type="button"
-								onclick={() => openAccountModal('security')}
-								class="h-7 w-7 rounded-[6px] hover:bg-surface-2 text-text-3 hover:text-text-1 inline-flex items-center justify-center transition-colors cursor-pointer"
-								title="Security & Sessions"
-								aria-label="Security & Sessions"
-							>
-								<Shield class="h-3.5 w-3.5" />
-							</button>
-							<button
-								type="button"
-								onclick={handleSignOut}
-								class="h-7 w-7 rounded-[6px] hover:bg-surface-2 text-text-3 hover:text-rose-400 inline-flex items-center justify-center transition-colors cursor-pointer"
-								title="Sign Out"
-								aria-label="Sign Out"
-							>
-								<LogOut class="h-3.5 w-3.5" />
-							</button>
+					<button
+						type="button"
+						onclick={() => openAccountModal('api-keys')}
+						class="w-full flex items-center gap-2.5 min-w-0 text-left group cursor-pointer"
+						title="API Keys, Security & Active Sessions"
+					>
+						<div class="h-8 w-8 rounded-full bg-brand-500/20 border border-brand-400/40 flex items-center justify-center text-[11px] font-mono font-semibold text-brand-300 shrink-0">
+							{userInitials}
 						</div>
-					</div>
+						<div class="min-w-0 flex-1">
+							<div class="text-xs font-medium text-text-1 truncate group-hover:text-brand-300 transition-colors flex items-center gap-1.5">
+								<span class="truncate">{currentUser.fullName || currentUser.email.split('@')[0]}</span>
+								{#if currentUser.role === 'admin'}
+									<span class="rounded bg-amber-500/20 px-1 py-0.5 text-[9px] font-mono text-amber-300 shrink-0">ADMIN</span>
+								{/if}
+							</div>
+							<div class="text-[10.5px] font-mono text-text-3 truncate">
+								{profile?.targetTitle || 'Full-Stack · MA'}
+							</div>
+						</div>
+					</button>
 
-					{#if currentUser.role !== 'admin'}
+					<!-- Clean Full-Width Quick Actions Row -->
+					<div class="grid grid-cols-3 gap-1">
 						<button
 							type="button"
 							onclick={() => openAccountModal('api-keys')}
-							class={`w-full h-7 rounded-[6px] px-2 text-[10.5px] font-mono flex items-center justify-between transition-colors cursor-pointer ${
+							class={`h-7 rounded-[6px] border text-[10.5px] font-mono inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
 								apiKeyStatus?.hasActiveAiProvider
-									? 'bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 hover:bg-emerald-500/15'
-									: 'bg-amber-500/12 border border-amber-500/35 text-amber-300 hover:bg-amber-500/20'
+									? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/15'
+									: 'bg-amber-500/10 border-amber-500/30 text-amber-300 hover:bg-amber-500/20'
 							}`}
+							title="Configure BYOK AI API Keys"
+							aria-label="API Keys"
 						>
-							<span class="inline-flex items-center gap-1.5">
-								<Key class="h-3 w-3" />
-								<span>{apiKeyStatus?.hasActiveAiProvider ? 'BYOK Keys Active' : 'Enter Your API Keys'}</span>
-							</span>
-							<span>→</span>
+							<Key class="h-3 w-3 shrink-0" />
+							<span>Keys</span>
 						</button>
-					{/if}
+						<button
+							type="button"
+							onclick={() => openAccountModal('security')}
+							class="h-7 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1 text-[10.5px] font-mono inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
+							title="Security & Active Sessions"
+							aria-label="Security & Sessions"
+						>
+							<Shield class="h-3 w-3 shrink-0" />
+							<span>Auth</span>
+						</button>
+						<button
+							type="button"
+							onclick={handleSignOut}
+							class="h-7 rounded-[6px] border border-border bg-surface-2 hover:bg-rose-500/12 hover:border-rose-500/30 text-text-2 hover:text-rose-300 text-[10.5px] font-mono inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
+							title="Sign Out"
+							aria-label="Sign Out"
+						>
+							<LogOut class="h-3 w-3 shrink-0" />
+							<span>Out</span>
+						</button>
+					</div>
 
 					<div class="flex items-center justify-between text-[10.5px] font-mono pt-1.5 border-t border-border/60">
 						<span class="text-text-2">Match DNA</span>
@@ -850,25 +863,29 @@
 			<div class="h-14 px-4 sm:px-7 flex items-center justify-between gap-3">
 				<!-- Left: Mobile Logo + Breadcrumb + Live Status Pill -->
 				<div class="flex items-center gap-2.5 min-w-0">
-					<button type="button" onclick={() => switchTab('radar')} class="lg:hidden cursor-pointer shrink-0">
+					<button type="button" onclick={() => switchTab('radar')} aria-label="Go to Radar Feed" class="lg:hidden cursor-pointer shrink-0">
 						<BrandLogo variant="mark" size={30} />
 					</button>
-					<span class="text-[13px] font-medium text-text-1 truncate">
+					<span class="text-[13px] font-medium text-text-1 truncate sm:hidden">
+						{mobileBreadcrumb}
+					</span>
+					<span class="hidden sm:inline text-[13px] font-medium text-text-1 truncate">
 						{activeBreadcrumb}
 					</span>
-					<span class="hidden sm:inline-flex items-center gap-1.5 rounded-[5px] bg-emerald-500/12 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-mono text-emerald-400 shrink-0">
+					<span class="hidden md:inline-flex items-center gap-1.5 rounded-[5px] bg-emerald-500/12 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-mono text-emerald-400 shrink-0 whitespace-nowrap">
 						<span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
 						<span>{activeStatusPill}</span>
 					</span>
 				</div>
 
 				<!-- Center: Global Ctrl+K Command Search Bar -->
-				<div class="hidden md:flex items-center flex-1 max-w-[360px] mx-2">
+				<div class="hidden xl:flex items-center flex-1 max-w-[340px] mx-2">
 					<div class="relative w-full">
 						<Search class="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-3 pointer-events-none" />
 						<input
 							bind:this={cmdSearchInput}
 							type="text"
+							aria-label="Global quick search"
 							value={globalSearchValue}
 							oninput={(e) => handleGlobalSearchInput((e.target as HTMLInputElement).value)}
 							placeholder={globalSearchPlaceholder}
@@ -882,15 +899,18 @@
 
 				<!-- Right Command Actions -->
 				<div class="flex items-center gap-2 shrink-0">
-					<button
-						type="button"
-						onclick={handleOpenUploadCv}
-						class="h-8 px-2.5 sm:px-3 rounded-[7px] border border-border-strong bg-surface-2 hover:bg-surface-3 text-text-1 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-						title="Upload PDF Resume to calibrate your Match DNA"
-					>
-						<UploadCloud class="h-3.5 w-3.5 text-brand-400" />
-						<span class="hidden sm:inline">Upload CV</span>
-					</button>
+					{#if currentTab !== 'cv-profile'}
+						<button
+							type="button"
+							onclick={handleOpenUploadCv}
+							class="h-8 px-2.5 sm:px-3 rounded-[7px] border border-border-strong bg-surface-2 hover:bg-surface-3 text-text-1 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+							title="Upload PDF Resume to calibrate your Match DNA"
+							aria-label="Upload CV"
+						>
+							<UploadCloud class="h-3.5 w-3.5 text-brand-400 shrink-0" />
+							<span class="hidden sm:inline">Upload CV</span>
+						</button>
+					{/if}
 
 					{#if currentTab === 'vibe-coders'}
 						<button
@@ -949,57 +969,60 @@
 				</div>
 			</div>
 
-			<!-- Mobile & Tablet Navigation Bar (<lg) -->
-			<div class="flex lg:hidden border-t border-border overflow-x-auto px-4 py-1.5 gap-1.5 text-xs bg-sidebar/80">
-				<button
-					type="button"
-					onclick={() => switchTab('radar')}
-					class={`px-2.5 py-1 rounded-[6px] text-xs shrink-0 cursor-pointer ${currentTab === 'radar' ? 'bg-surface-3 text-text-1 font-medium border border-border' : 'text-text-2'}`}
-				>
-					Radar ({totalJobs})
-				</button>
-				<button
-					type="button"
-					onclick={() => switchTab('morocco')}
-					class={`px-2.5 py-1 rounded-[6px] text-xs shrink-0 cursor-pointer ${currentTab === 'morocco' ? 'bg-surface-3 text-text-1 font-medium border border-border' : 'text-text-2'}`}
-				>
-					Morocco Hub
-				</button>
-				<button
-					type="button"
-					onclick={() => switchTab('remote-ma')}
-					class={`px-2.5 py-1 rounded-[6px] text-xs shrink-0 cursor-pointer ${currentTab === 'remote-ma' ? 'bg-surface-3 text-emerald-400 font-medium border border-border' : 'text-text-2'}`}
-				>
-					Remote MA
-				</button>
-				<button
-					type="button"
-					onclick={() => switchTab('vibe-coders')}
-					class={`px-2.5 py-1 rounded-[6px] text-xs shrink-0 cursor-pointer ${currentTab === 'vibe-coders' ? 'bg-surface-3 text-teal-300 font-medium border border-border' : 'text-text-2'}`}
-				>
-					Vibe Coders
-				</button>
-				<button
-					type="button"
-					onclick={() => switchTab('freelance')}
-					class={`px-2.5 py-1 rounded-[6px] text-xs shrink-0 cursor-pointer ${currentTab === 'freelance' ? 'bg-surface-3 text-amber-300 font-medium border border-border' : 'text-text-2'}`}
-				>
-					Freelance PRO
-				</button>
-				<button
-					type="button"
-					onclick={() => switchTab('tracker')}
-					class={`px-2.5 py-1 rounded-[6px] text-xs shrink-0 cursor-pointer ${currentTab === 'tracker' ? 'bg-surface-3 text-text-1 font-medium border border-border' : 'text-text-2'}`}
-				>
-					Tracker ({applications.length})
-				</button>
-				<button
-					type="button"
-					onclick={() => switchTab('cv-profile')}
-					class={`px-2.5 py-1 rounded-[6px] text-xs shrink-0 cursor-pointer ${currentTab === 'cv-profile' ? 'bg-surface-3 text-text-1 font-medium border border-border' : 'text-text-2'}`}
-				>
-					CV DNA
-				</button>
+			<!-- Mobile & Tablet Navigation Bar (<lg) with scroll hint fade -->
+			<div class="relative lg:hidden border-t border-border bg-sidebar/80">
+				<nav aria-label="Primary mobile navigation" class="flex overflow-x-auto px-4 pr-10 py-1.5 gap-1.5 text-xs">
+					<button
+						type="button"
+						onclick={() => switchTab('radar')}
+						class={`px-2.5 py-1.5 rounded-[6px] text-xs shrink-0 whitespace-nowrap cursor-pointer ${currentTab === 'radar' ? 'bg-surface-3 text-text-1 font-medium border border-border' : 'text-text-2'}`}
+					>
+						Radar ({totalJobs})
+					</button>
+					<button
+						type="button"
+						onclick={() => switchTab('morocco')}
+						class={`px-2.5 py-1.5 rounded-[6px] text-xs shrink-0 whitespace-nowrap cursor-pointer ${currentTab === 'morocco' ? 'bg-surface-3 text-text-1 font-medium border border-border' : 'text-text-2'}`}
+					>
+						Morocco Hub
+					</button>
+					<button
+						type="button"
+						onclick={() => switchTab('remote-ma')}
+						class={`px-2.5 py-1.5 rounded-[6px] text-xs shrink-0 whitespace-nowrap cursor-pointer ${currentTab === 'remote-ma' ? 'bg-surface-3 text-emerald-400 font-medium border border-border' : 'text-text-2'}`}
+					>
+						Remote MA
+					</button>
+					<button
+						type="button"
+						onclick={() => switchTab('vibe-coders')}
+						class={`px-2.5 py-1.5 rounded-[6px] text-xs shrink-0 whitespace-nowrap cursor-pointer ${currentTab === 'vibe-coders' ? 'bg-surface-3 text-teal-300 font-medium border border-border' : 'text-text-2'}`}
+					>
+						Vibe Coders
+					</button>
+					<button
+						type="button"
+						onclick={() => switchTab('freelance')}
+						class={`px-2.5 py-1.5 rounded-[6px] text-xs shrink-0 whitespace-nowrap cursor-pointer ${currentTab === 'freelance' ? 'bg-surface-3 text-amber-300 font-medium border border-border' : 'text-text-2'}`}
+					>
+						Freelance PRO
+					</button>
+					<button
+						type="button"
+						onclick={() => switchTab('tracker')}
+						class={`px-2.5 py-1.5 rounded-[6px] text-xs shrink-0 whitespace-nowrap cursor-pointer ${currentTab === 'tracker' ? 'bg-surface-3 text-text-1 font-medium border border-border' : 'text-text-2'}`}
+					>
+						Tracker ({applications.length})
+					</button>
+					<button
+						type="button"
+						onclick={() => switchTab('cv-profile')}
+						class={`px-2.5 py-1.5 rounded-[6px] text-xs shrink-0 whitespace-nowrap cursor-pointer ${currentTab === 'cv-profile' ? 'bg-surface-3 text-text-1 font-medium border border-border' : 'text-text-2'}`}
+					>
+						CV DNA
+					</button>
+				</nav>
+				<div aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-sidebar to-transparent"></div>
 			</div>
 		</header>
 
@@ -1033,19 +1056,30 @@
 
 					<div class="rounded-[10px] border border-border bg-surface-2 px-4 py-3.5 space-y-1.5">
 						<span class="font-mono text-[10.5px] text-text-3 block">Average Match</span>
-						<div class="flex items-center gap-2.5">
-							<span class="text-[22px] leading-none font-mono font-semibold text-text-1 num">{avgMatchScore}%</span>
-							<span class="rounded-[4px] bg-brand-500/16 px-1.5 py-0.5 text-[10.5px] font-mono text-brand-300">
-								Strong CV fit
-							</span>
+						<div class="flex items-center gap-2 flex-wrap">
+							{#if avgMatchScore !== null}
+								<span class="text-[22px] leading-none font-mono font-semibold text-text-1 num">{avgMatchScore}%</span>
+								<span class="rounded-[4px] bg-brand-500/16 px-1.5 py-0.5 text-[10.5px] font-mono text-brand-300 whitespace-nowrap">
+									{avgMatchScore >= 75 ? 'Strong fit' : 'CV calibrated'}
+								</span>
+							{:else}
+								<span class="text-[22px] leading-none font-mono font-semibold text-text-3 num">—</span>
+								<button
+									type="button"
+									onclick={handleOpenUploadCv}
+									class="rounded-[4px] bg-brand-500/16 hover:bg-brand-500/25 px-1.5 py-0.5 text-[10.5px] font-mono text-brand-300 whitespace-nowrap cursor-pointer transition-colors"
+								>
+									Upload CV
+								</button>
+							{/if}
 						</div>
 					</div>
 
 					<div class="rounded-[10px] border border-border bg-surface-2 px-4 py-3.5 space-y-1.5">
 						<span class="font-mono text-[10.5px] text-text-3 block">Active Boards</span>
-						<div class="flex items-center gap-2.5">
-							<span class="text-[22px] leading-none font-mono font-semibold text-text-1 num">19</span>
-							<span class="rounded-[4px] bg-emerald-500/14 px-1.5 py-0.5 text-[10.5px] font-mono text-emerald-400">
+						<div class="flex items-center gap-2">
+							<span class="text-[22px] leading-none font-mono font-semibold text-text-1 num">{activeBoardsCount}</span>
+							<span class="rounded-[4px] bg-emerald-500/14 px-1.5 py-0.5 text-[10.5px] font-mono text-emerald-400 whitespace-nowrap">
 								Verified
 							</span>
 						</div>
@@ -1078,6 +1112,7 @@
 						{internCount}
 						{juniorCount}
 						isSyncing={isSyncingRadar}
+						providerCount={activeBoardsCount}
 						onSearchChange={handleSearchChange}
 						onDomainChange={handleDomainChange}
 						onContractChange={handleContractChange}
@@ -1100,6 +1135,7 @@
 							<JobCard
 								{job}
 								isSaved={savedJobIds.has(job.id)}
+								showMatchScore={hasCvProfile}
 								onSelect={(j) => (selectedJobForDrawer = j)}
 								onSave={handleSaveJob}
 							/>
@@ -1145,23 +1181,13 @@
 								US / UK / EU-only & 5+ yr Senior listings automatically excluded
 							</span>
 						</div>
-						<h2 class="text-base font-semibold text-text-1">
+						<h1 class="text-lg sm:text-xl font-semibold tracking-tight text-text-1">
 							Remote From Morocco — Entry-Level IT & Accessible No-Degree Roles
-						</h2>
+						</h1>
 						<p class="text-xs text-text-2 leading-relaxed">
 							Live Worldwide & EMEA remote roles accepting applicants from Morocco — covering Junior IT / QA / Helpdesk as well as accessible no-strict-requirement remote fields (Customer Support, AI Rater, Virtual Assistant, Data Entry, Content & Bilingual FR/EN/AR).
 						</p>
 					</div>
-
-					<button
-						type="button"
-						disabled={isLoadingRemoteMa}
-						onclick={() => loadRemoteMaData(true)}
-						class="h-8 px-3 rounded-[6px] border border-emerald-500/30 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
-					>
-						<RefreshCw class="h-3.5 w-3.5 {isLoadingRemoteMa ? 'animate-spin' : ''}" />
-						<span>{isLoadingRemoteMa ? 'Scanning...' : 'Refresh Live'}</span>
-					</button>
 				</div>
 
 				<!-- Category & Track Filter Bar -->
@@ -1276,23 +1302,13 @@
 								{vibeStats.jobsCount} Remote Jobs · {vibeStats.gigsCount} Freelance Gigs · {vibeStats.moroccoOkCount} Morocco/Worldwide OK
 							</span>
 						</div>
-						<h2 class="text-base font-semibold text-text-1">
+						<h1 class="text-lg sm:text-xl font-semibold tracking-tight text-text-1">
 							Vibe Coders Hub — AI-Native Builders, AI Agents, n8n Automation & Rapid MVPs
-						</h2>
+						</h1>
 						<p class="text-xs text-text-2 leading-relaxed">
 							Live roles & freelance briefs specifically looking for builders shipping fast with Cursor, Claude Code, Lovable, Bolt, Supabase, LangGraph / AI Agents, n8n / Make.com, Webflow, Framer & Bubble. Click any listing for Deep Scan, Tailored CV & Pro Cold Email.
 						</p>
 					</div>
-
-					<button
-						type="button"
-						disabled={isLoadingVibe}
-						onclick={() => loadVibeCodersData(true)}
-						class="h-8 px-3 rounded-[7px] border border-teal-400/35 bg-teal-500/15 hover:bg-teal-500/25 text-teal-300 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
-					>
-						<RefreshCw class="h-3.5 w-3.5 {isLoadingVibe ? 'animate-spin' : ''}" />
-						<span>{isLoadingVibe ? 'Scanning...' : 'Refresh Live'}</span>
-					</button>
 				</div>
 
 				<!-- Track, Work Type & Tool Filter Panel -->
@@ -1473,37 +1489,63 @@
 			<TrackerBoard
 				{applications}
 				onRefresh={loadInitialUserData}
+				onExploreRadar={() => switchTab('radar')}
 			/>
 
 		<!-- TAB 4: CV & MATCH PROFILE -->
 		{:else if currentTab === 'cv-profile'}
-			<div class="space-y-6">
-				<div class="rounded-[8px] border border-border bg-surface-1 p-6 flex items-start justify-between gap-4 flex-wrap">
+			<div class="space-y-5">
+				<div class="rounded-[10px] border border-border bg-surface-1 p-5 sm:p-6 flex items-start justify-between gap-4 flex-wrap">
 					<div class="space-y-1">
-						<h2 class="text-base font-semibold text-text-1">Engineering Match DNA & CV Profile</h2>
+						<h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-text-1">Engineering Match DNA & CV Profile</h1>
 						<p class="text-xs text-text-2">
-							Your profile powers the coordinate-aware matcher and non-hallucinating CV studio.
+							Your verified profile powers the coordinate-aware matcher and strict non-hallucinating CV studio.
 						</p>
 					</div>
 
 					<button
 						type="button"
 						onclick={() => (isUploadModalOpen = true)}
-						class="h-8 px-3.5 rounded-[6px] bg-brand-500 hover:bg-brand-600 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors shadow-sm"
+						class="h-9 px-4 rounded-[7px] bg-brand-500 hover:bg-brand-400 text-[#0B0B0C] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors shadow-sm cursor-pointer"
 					>
 						<UploadCloud class="h-4 w-4" />
 						<span>Upload & Replace CV</span>
 					</button>
 				</div>
 
+				<!-- Profile Readiness Strip -->
+				<div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+					<div class="rounded-[10px] border border-border bg-surface-2 px-4 py-3.5 space-y-1">
+						<span class="font-mono text-[10.5px] text-text-3 block">Candidate</span>
+						<div class="text-sm font-semibold text-text-1 truncate">{currentUser?.fullName || profile?.fullName || 'Guest Profile'}</div>
+						<div class="text-[11px] font-mono text-text-2 truncate">{profile?.targetTitle || 'Full-Stack & AI Engineer'}</div>
+					</div>
+					<div class="rounded-[10px] border border-border bg-surface-2 px-4 py-3.5 space-y-1">
+						<span class="font-mono text-[10.5px] text-text-3 block">Indexed Skills</span>
+						<div class="flex items-center gap-2">
+							<span class="text-xl font-mono font-semibold text-text-1 num">{userSkills.length}</span>
+							<span class={`rounded-[4px] px-1.5 py-0.5 text-[10.5px] font-mono whitespace-nowrap ${userSkills.length >= 6 ? 'bg-emerald-500/14 text-emerald-400' : 'bg-brand-500/16 text-brand-300'}`}>
+								{userSkills.length >= 6 ? 'Matcher Ready' : 'Upload PDF'}
+							</span>
+						</div>
+					</div>
+					<div class="rounded-[10px] border border-border bg-surface-2 px-4 py-3.5 space-y-1">
+						<span class="font-mono text-[10.5px] text-text-3 block">Strict ATS Mode</span>
+						<div class="flex items-center gap-2">
+							<span class="text-sm font-semibold text-emerald-400">Zero-Hallucination</span>
+							<span class="rounded-[4px] bg-surface-3 px-1.5 py-0.5 text-[10.5px] font-mono text-text-2 whitespace-nowrap">Active</span>
+						</div>
+					</div>
+				</div>
+
 				<!-- Extracted Skills Matrix -->
-				<div class="rounded-[8px] border border-border bg-surface-1 p-5 space-y-3">
-					<h3 class="text-xs font-semibold uppercase tracking-wider text-text-2">
+				<div class="rounded-[10px] border border-border bg-surface-1 p-5 space-y-3">
+					<h2 class="text-xs font-semibold uppercase tracking-wider text-text-2">
 						Extracted Technical Skills ({userSkills.length})
-					</h3>
+					</h2>
 					<div class="flex items-center gap-1.5 flex-wrap">
 						{#each userSkills as skill}
-							<span class="rounded-[4px] bg-surface-2 border border-border px-2.5 py-1 text-xs font-mono text-text-1">
+							<span class="rounded-[5px] bg-surface-2 border border-border px-2.5 py-1 text-xs font-mono text-text-1">
 								{skill}
 							</span>
 						{:else}
@@ -1517,10 +1559,10 @@
 				<!-- Structured Experience & Education -->
 				{#if profile?.structuredCv}
 					<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-						<div class="rounded-[8px] border border-border bg-surface-1 p-5 space-y-3">
-							<h3 class="text-xs font-semibold uppercase tracking-wider text-text-2">
+						<div class="rounded-[10px] border border-border bg-surface-1 p-5 space-y-3">
+							<h2 class="text-xs font-semibold uppercase tracking-wider text-text-2">
 								Verified Experience
-							</h3>
+							</h2>
 							{#each structuredExperience as exp}
 								<div class="border-b border-border/50 pb-2.5 space-y-1 text-xs">
 									<div class="flex items-center justify-between font-semibold text-text-1">
@@ -1534,10 +1576,10 @@
 							{/each}
 						</div>
 
-						<div class="rounded-[8px] border border-border bg-surface-1 p-5 space-y-3">
-							<h3 class="text-xs font-semibold uppercase tracking-wider text-text-2">
+						<div class="rounded-[10px] border border-border bg-surface-1 p-5 space-y-3">
+							<h2 class="text-xs font-semibold uppercase tracking-wider text-text-2">
 								Education & Certifications
-							</h3>
+							</h2>
 							{#each (profile.structuredCv.education || []) as edu}
 								<div class="border-b border-border/50 pb-2.5 space-y-0.5 text-xs">
 									<div class="flex items-center justify-between font-semibold text-text-1">
@@ -1550,6 +1592,23 @@
 								<span class="text-xs text-text-3">No education records.</span>
 							{/each}
 						</div>
+					</div>
+				{:else}
+					<div class="rounded-[10px] border border-dashed border-border-strong bg-surface-1/60 p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+						<div class="space-y-1">
+							<h2 class="text-sm font-semibold text-text-1">Unlock Structured Experience, Projects & 1-Click Tailored PDFs</h2>
+							<p class="text-xs text-text-2 max-w-xl leading-relaxed">
+								Upload your PDF resume once so JobRadar extracts your exact timeline, projects, and education for zero-hallucination Tailored CV Studio exports and Deep Scan email pitches.
+							</p>
+						</div>
+						<button
+							type="button"
+							onclick={() => (isUploadModalOpen = true)}
+							class="h-8.5 px-3.5 rounded-[7px] border border-brand-500/40 bg-brand-500/12 hover:bg-brand-500/20 text-brand-300 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+						>
+							<UploadCloud class="h-3.5 w-3.5" />
+							<span>Parse PDF Resume</span>
+						</button>
 					</div>
 				{/if}
 			</div>

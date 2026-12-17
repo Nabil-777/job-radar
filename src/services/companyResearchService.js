@@ -87,7 +87,7 @@ const JOB_BOARD_DOMAINS = new Set([
   'example.com', 'email.com', 'test.com'
 ]);
 
-const JUNK_LOCAL_PART_RE = /^(exemple|example|nom|prenom\.nom|test|noreply|no-reply|donotreply|do-not-reply|mailer-daemon|postmaster|webmaster|abuse|privacy|dpo|rgpd|gdpr|legal|cookie|cookies|your|name|email|user|username|admin|root|security-noreply|support-noreply)$/i;
+const JUNK_LOCAL_PART_RE = /^(exemple|example|nom|prenom\.nom|test|noreply|no-reply|donotreply|do-not-reply|mailer-daemon|postmaster|webmaster|abuse|privacy|dpo|rgpd|gdpr|legal|cookie|cookies|your|name|email|user|username|admin|root|security-noreply|support-noreply|press|pr|media|newsroom|comms|communications|sales|billing|invoices|accounting|finance|marketing|partnerships|partner|investor|investors|ir|help|helpdesk|support|sav|security|feedback|unsubscribe|dmca|copyright|compliance|ethics|ethique)$/i;
 const ASSET_EXT_RE = /\.(png|jpe?g|gif|svg|webp|ico|css|js|woff2?|ttf|eot|pdf|mp4|zip)$/i;
 const HIRING_LOCAL_RE = /(recrut|recruit|rh|hr|career|carriere|job|talent|stage|pfe|hiring|join|people|candidat|cv|apply|embauche)/i;
 const CONFIDENTIAL_COMPANY_RE = /^(entreprise confidentielle|confidentiel|confidential|anonyme|anonymous|unknown company|recrutement maroc|entreprise it au maroc|n\/a|non pr[eé]cis[eé])/i;
@@ -672,8 +672,32 @@ function buildSuggestedHrPatterns(domain, { isMorocco = false, isIntern = false,
   return patterns;
 }
 
+function decodeAndStripHtml(raw) {
+  let text = String(raw || '');
+  // Decode HTML entities twice to handle double-encoded ATS descriptions (&amp;lt;li&amp;gt;)
+  for (let i = 0; i < 2; i++) {
+    text = text
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&apos;/gi, "'")
+      .replace(/&#x27;/gi, "'")
+      .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
+  }
+  return text
+    .replace(/<\/(li|p|div|h[1-6]|tr|br)>/gi, '\n')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{2,}/g, '\n')
+    .trim();
+}
+
 function buildDeterministicRoleAnalysis({ job, fullDescription, detectedSkills, companySummary, isMorocco }) {
-  const lines = String(fullDescription || '')
+  const cleanedDescription = decodeAndStripHtml(fullDescription);
+  const lines = cleanedDescription
     .split(/\n+/)
     .map(l => l.replace(/^[•\-–*]\s*/, '').trim())
     .filter(l => l.length >= 25 && l.length <= 260);

@@ -7,7 +7,7 @@
 @import "tailwindcss";
 
 @theme {
-  /* Fonts — JobRadar Carbon & Signal Amber v3 */
+  /* Fonts — JobRadar Carbon & Signal Amber v3.1 */
   --font-sans: "Geist Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, "SF Mono", monospace;
   --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
@@ -21,6 +21,12 @@
   --color-brand-600: #d97706;
   --color-brand-700: #b45309;
 
+  /* Semantic Status Tokens */
+  --color-success: #34d399;
+  --color-warning: #fbbf24;
+  --color-danger: #fb7185;
+  --color-info: #38bdf8;
+
   /* Matte Carbon Surfaces & Warm Charcoal Hairlines */
   --color-canvas: #0b0b0c;
   --color-sidebar: #101012;
@@ -31,10 +37,10 @@
   --color-border: #2a2a30;
   --color-border-strong: #3b3b44;
 
-  /* Warm Ivory & Stone Typography Hierarchy */
+  /* Warm Ivory & Stone Typography Hierarchy (WCAG AA+ Verified) */
   --color-text-1: #f5f4f0;
-  --color-text-2: #a3a19b;
-  --color-text-3: #6e6c66;
+  --color-text-2: #b0aea8;
+  --color-text-3: #8f8c84;
 
   /* Radii — Sharp Precision */
   --radius-sm: 5px;
@@ -45,6 +51,7 @@
 :root,
 :root:has(.dark),
 html.dark {
+  color-scheme: dark;
   --color-canvas: #0b0b0c;
   --color-sidebar: #101012;
   --color-surface-0: #0b0b0c;
@@ -54,17 +61,41 @@ html.dark {
   --color-border: #2a2a30;
   --color-border-strong: #3b3b44;
   --color-text-1: #f5f4f0;
-  --color-text-2: #a3a19b;
-  --color-text-3: #6e6c66;
+  --color-text-2: #b0aea8;
+  --color-text-3: #8f8c84;
 }
 
 html {
+  color-scheme: dark;
   font-family: var(--font-sans);
   font-size: 100%;
   background-color: var(--color-canvas);
   color: var(--color-text-1);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/* Native select & option consistency across OSes */
+select,
+option {
+  background-color: var(--color-surface-1);
+  color: var(--color-text-1);
+  line-height: 1.25;
+}
+
+select {
+  vertical-align: middle;
+}
+
+/* Accessible keyboard focus indicator across all controls */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid rgba(245, 158, 11, 0.75);
+  outline-offset: 2px;
 }
 
 /* Guarantee AAA dark-ink contrast on any solid Signal Amber brand button/pill */
@@ -86,6 +117,18 @@ html {
 
 .tracking-tighter {
   letter-spacing: -0.025em;
+}
+
+/* Respect OS reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Matte carbon scrollbars */

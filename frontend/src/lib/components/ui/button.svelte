@@ -45,7 +45,7 @@
 	{type}
 	{disabled}
 	class={cn(
-		'inline-flex items-center justify-center whitespace-nowrap rounded-[6px] font-sans transition-all duration-150 ease-out focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-500 disabled:pointer-events-none disabled:opacity-50 select-none cursor-pointer',
+		'inline-flex items-center justify-center whitespace-nowrap rounded-[6px] font-sans transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/75 focus-visible:ring-offset-1 focus-visible:ring-offset-canvas disabled:pointer-events-none disabled:opacity-50 select-none cursor-pointer',
 		variantStyles[variant],
 		sizeStyles[size],
 		className

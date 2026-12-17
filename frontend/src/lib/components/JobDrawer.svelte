@@ -360,6 +360,20 @@
 		return `mailto:${encodeURIComponent(toEmail)}?${params.toString().replace(/\+/g, '%20')}`;
 	}
 
+	function cleanPlainText(raw: string | undefined | null): string {
+		let text = String(raw || '');
+		for (let i = 0; i < 2; i++) {
+			text = text
+				.replace(/&nbsp;/gi, ' ')
+				.replace(/&amp;/gi, '&')
+				.replace(/&lt;/gi, '<')
+				.replace(/&gt;/gi, '>')
+				.replace(/&quot;/gi, '"')
+				.replace(/&#39;|&apos;|&#x27;/gi, "'");
+		}
+		return text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+	}
+
 	function openStudioWithEnrichedJob() {
 		if (!job) return;
 		const enriched: Job = research
@@ -377,19 +391,23 @@
 	}
 </script>
 
+<svelte:window onkeydown={(e) => { if (job && e.key === 'Escape') onClose(); }} />
+
 {#if job}
 	<!-- Backdrop -->
 	<div
-		role="button"
-		tabindex="0"
-		aria-label="Close job details"
+		aria-hidden="true"
 		onclick={onClose}
-		onkeydown={(e) => { if (e.key === 'Escape') onClose(); }}
 		class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm transition-opacity"
 	></div>
 
 	<!-- Slide-Over Drawer (Obsidian Precision v3) -->
-	<div class="fixed inset-y-0 right-0 z-50 w-full max-w-[680px] bg-sidebar border-l border-border-strong shadow-[-16px_0_48px_rgba(0,0,0,0.72)] flex flex-col overflow-hidden animate-in slide-in-from-right duration-200">
+	<div
+		role="dialog"
+		aria-modal="true"
+		aria-label={job.title}
+		class="fixed inset-y-0 right-0 z-50 w-full max-w-[680px] bg-sidebar border-l border-border-strong shadow-[-16px_0_48px_rgba(0,0,0,0.72)] flex flex-col overflow-hidden animate-in slide-in-from-right duration-200"
+	>
 		<!-- Header -->
 		<div class="px-6 py-4.5 border-b border-border flex items-start justify-between gap-4 bg-surface-1">
 			<div class="flex-1 min-w-0">
@@ -513,10 +531,10 @@
 						type="button"
 						disabled={isResearching}
 						onclick={() => job && runDeepResearch(job, true)}
-						class="h-6 px-2 rounded-[4px] border border-border bg-surface-1 hover:bg-surface-2 text-[10px] font-mono text-text-2 inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+						class="h-7 px-2.5 rounded-[5px] border border-border bg-surface-1 hover:bg-surface-2 text-[11px] font-mono text-text-2 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
 						title="Re-scrape job posting and re-research company emails"
 					>
-						<RefreshCw class="h-2.5 w-2.5 {isResearching ? 'animate-spin' : ''}" />
+						<RefreshCw class="h-3 w-3 shrink-0 {isResearching ? 'animate-spin' : ''}" />
 						<span>{isResearching ? 'Scanning...' : 'Re-scan'}</span>
 					</button>
 				</div>
@@ -606,7 +624,7 @@
 									<span class="text-[10px] font-mono uppercase tracking-wider text-text-3 block">Key Missions</span>
 									<ul class="space-y-1 text-[11px] text-text-2 list-disc pl-4 leading-relaxed">
 										{#each research.responsibilities as r}
-											<li>{r}</li>
+											<li>{cleanPlainText(r)}</li>
 										{/each}
 									</ul>
 								</div>
@@ -616,7 +634,7 @@
 									<span class="text-[10px] font-mono uppercase tracking-wider text-text-3 block">Profile Sought</span>
 									<ul class="space-y-1 text-[11px] text-text-2 list-disc pl-4 leading-relaxed">
 										{#each research.requirements as req}
-											<li>{req}</li>
+											<li>{cleanPlainText(req)}</li>
 										{/each}
 									</ul>
 								</div>

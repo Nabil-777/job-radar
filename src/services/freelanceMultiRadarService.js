@@ -630,7 +630,7 @@ function buildSmartPlatformLaunchers({ profile = {}, connectedAccounts = [] } = 
       linked: Boolean(fiverrAcc),
       stage: fiverrAcc?.meta?.accountStage || 'new',
       url: 'https://www.fiverr.com/seller_dashboard',
-      filterSummary: 'Check Briefs & Inbox (< 5 min reply keeps Success Score high)',
+      filterSummary: 'Check Briefs & Inbox (under 5 min reply keeps Success Score high)',
       badge: 'Briefs & Inbound'
     },
     {

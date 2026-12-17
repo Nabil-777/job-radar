@@ -86,8 +86,18 @@
 		}
 	}
 
+	let pendingDeleteUserId = $state('');
+
 	async function handleDeleteUser(u: AdminUserItem) {
-		if (!confirm(`Delete user ${u.email} and all of their applications/sessions?`)) return;
+		if (pendingDeleteUserId !== u.id) {
+			pendingDeleteUserId = u.id;
+			toast.warning(`Click delete again to permanently remove ${u.email}`);
+			setTimeout(() => {
+				if (pendingDeleteUserId === u.id) pendingDeleteUserId = '';
+			}, 5000);
+			return;
+		}
+		pendingDeleteUserId = '';
 		busyUserId = u.id;
 		try {
 			const res = await deleteAdminUser(u.id);

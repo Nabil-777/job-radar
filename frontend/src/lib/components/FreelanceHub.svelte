@@ -1946,12 +1946,30 @@
 								Instant Freelance Sniper Alerts (Every 5 Minutes)
 							</h3>
 						</div>
-						<label class="inline-flex items-center gap-2 text-xs font-mono cursor-pointer">
-							<input type="checkbox" bind:checked={alertEnabled} class="accent-emerald-500 h-4 w-4" />
-							<span class={alertEnabled ? 'text-emerald-400 font-semibold' : 'text-text-3'}>
+						<button
+							type="button"
+							role="switch"
+							aria-checked={alertEnabled}
+							onclick={() => (alertEnabled = !alertEnabled)}
+							class="inline-flex items-center gap-2.5 text-xs font-mono cursor-pointer shrink-0"
+						>
+							<span
+								class={`relative inline-flex h-5 w-9 items-center rounded-full border transition-colors ${
+									alertEnabled
+										? 'bg-emerald-500/25 border-emerald-500/50'
+										: 'bg-surface-3 border-border-strong'
+								}`}
+							>
+								<span
+									class={`inline-block h-3.5 w-3.5 rounded-full transition-transform ${
+										alertEnabled ? 'translate-x-4 bg-emerald-400' : 'translate-x-0.5 bg-text-3'
+									}`}
+								></span>
+							</span>
+							<span class={alertEnabled ? 'text-emerald-400 font-semibold' : 'text-text-2'}>
 								{alertEnabled ? 'ARMED (LIVE)' : 'PAUSED'}
 							</span>
-						</label>
+						</button>
 					</div>
 
 					<!-- Telegram Config -->

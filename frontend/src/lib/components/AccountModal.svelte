@@ -2,6 +2,7 @@
 	import {
 		getMeDetails,
 		changePassword,
+		logoutUser,
 		logoutAllSessions,
 		getMyApiKeys,
 		saveMyApiKeys,
@@ -219,6 +220,21 @@
 		}
 	}
 
+	let isSigningOut = $state(false);
+	async function handleSignOutCurrent() {
+		isSigningOut = true;
+		try {
+			await logoutUser();
+			toast.success('Signed out');
+			onSignedOut();
+			onClose();
+		} catch (err: any) {
+			toast.error(err?.message || 'Sign out failed');
+		} finally {
+			isSigningOut = false;
+		}
+	}
+
 	function shortAgent(ua: string): string {
 		if (!ua || ua === 'Unknown device') return 'Web Browser';
 		if (/chrome|crios/i.test(ua) && !/edg/i.test(ua)) return 'Chrome Browser';
@@ -230,76 +246,98 @@
 	}
 </script>
 
+<svelte:window onkeydown={(e) => { if (isOpen && e.key === 'Escape') onClose(); }} />
+
 {#if isOpen && user}
 	<div
-		role="button"
-		tabindex="0"
-		aria-label="Close account modal"
+		aria-hidden="true"
 		onclick={onClose}
-		onkeydown={(e) => { if (e.key === 'Escape') onClose(); }}
-		class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm"
+		class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm"
 	></div>
 
-	<div class="fixed inset-x-4 top-8 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[540px] max-h-[88vh] overflow-y-auto z-50 rounded-[10px] border border-border bg-surface-1 p-6 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150">
-		<!-- Header -->
-		<div class="flex items-start justify-between gap-3">
-			<div class="flex items-center gap-3">
-				<div class="h-10 w-10 rounded-[8px] bg-brand-500/15 border border-brand-500/30 flex items-center justify-center text-brand-400 font-mono font-bold text-sm uppercase">
-					{(user.fullName || user.email).slice(0, 2)}
-				</div>
-				<div>
-					<div class="flex items-center gap-2">
-						<h3 class="text-sm font-semibold text-text-1">{user.fullName}</h3>
-						{#if user.role === 'admin'}
-							<span class="rounded bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-amber-300 uppercase">
-								Admin
-							</span>
-						{:else}
-							<span class="rounded bg-surface-2 border border-border px-1.5 py-0.5 text-[10px] font-mono text-text-3 uppercase">
-								User
-							</span>
-						{/if}
+	<div class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 pointer-events-none">
+		<div
+			role="dialog"
+			aria-modal="true"
+			aria-label="Account Settings"
+			class="pointer-events-auto w-full max-w-[540px] max-h-[90vh] flex flex-col overflow-hidden rounded-[10px] border border-border bg-surface-1 shadow-2xl animate-in zoom-in-95 duration-150"
+		>
+			<!-- Fixed Header & Tabs -->
+			<div class="p-4 sm:p-5 pb-3 border-b border-border space-y-3 shrink-0">
+				<div class="flex items-start justify-between gap-3">
+					<div class="flex items-center gap-3 min-w-0">
+						<div class="h-10 w-10 rounded-[8px] bg-brand-500/15 border border-brand-500/30 flex items-center justify-center text-brand-400 font-mono font-bold text-sm uppercase shrink-0">
+							{(user.fullName || user.email).slice(0, 2)}
+						</div>
+						<div class="min-w-0">
+							<div class="flex items-center gap-2">
+								<h3 class="text-sm font-semibold text-text-1 truncate">{user.fullName}</h3>
+								{#if user.role === 'admin'}
+									<span class="rounded bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-amber-300 uppercase shrink-0">
+										Admin
+									</span>
+								{:else}
+									<span class="rounded bg-surface-2 border border-border px-1.5 py-0.5 text-[10px] font-mono text-text-3 uppercase shrink-0">
+										User
+									</span>
+								{/if}
+							</div>
+							<p class="text-[11px] font-mono text-text-3 truncate">{user.email}</p>
+						</div>
 					</div>
-					<p class="text-[11px] font-mono text-text-3">{user.email}</p>
+					<div class="flex items-center gap-1.5 shrink-0">
+						<button
+							type="button"
+							disabled={isSigningOut}
+							onclick={handleSignOutCurrent}
+							class="h-8 px-2.5 rounded-[6px] border border-border bg-surface-2 hover:bg-rose-500/12 hover:border-rose-500/30 text-text-2 hover:text-rose-300 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50"
+							title="Sign out of this device"
+						>
+							<LogOut class="h-3.5 w-3.5" />
+							<span>Sign Out</span>
+						</button>
+						<button
+							type="button"
+							onclick={onClose}
+							aria-label="Close account modal"
+							class="h-8 w-8 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1 inline-flex items-center justify-center transition-colors cursor-pointer"
+						>
+							<X class="h-4 w-4" />
+						</button>
+					</div>
+				</div>
+
+				<!-- Tab Switcher -->
+				<div class="grid grid-cols-2 gap-1.5 rounded-[8px] border border-border bg-surface-2/60 p-1">
+					<button
+						type="button"
+						onclick={() => (activeTab = 'api-keys')}
+						class={`h-8 rounded-[6px] text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+							activeTab === 'api-keys'
+								? 'bg-surface-1 text-text-1 border border-border shadow-sm'
+								: 'text-text-2 hover:text-text-1'
+						}`}
+					>
+						<Key class="h-3.5 w-3.5 text-amber-400 shrink-0" />
+						<span>API Keys</span>
+					</button>
+					<button
+						type="button"
+						onclick={() => (activeTab = 'security')}
+						class={`h-8 rounded-[6px] text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+							activeTab === 'security'
+								? 'bg-surface-1 text-text-1 border border-border shadow-sm'
+								: 'text-text-2 hover:text-text-1'
+						}`}
+					>
+						<Shield class="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+						<span>Security & Sessions</span>
+					</button>
 				</div>
 			</div>
-			<button
-				type="button"
-				onclick={onClose}
-				aria-label="Close modal"
-				class="h-8 w-8 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1 inline-flex items-center justify-center transition-colors cursor-pointer"
-			>
-				<X class="h-4 w-4" />
-			</button>
-		</div>
 
-		<!-- Tab Switcher -->
-		<div class="grid grid-cols-2 gap-1.5 rounded-[8px] border border-border bg-surface-2/60 p-1">
-			<button
-				type="button"
-				onclick={() => (activeTab = 'api-keys')}
-				class={`h-8 rounded-[6px] text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-					activeTab === 'api-keys'
-						? 'bg-surface-1 text-text-1 border border-border shadow-sm'
-						: 'text-text-2 hover:text-text-1'
-				}`}
-			>
-				<Key class="h-3.5 w-3.5 text-amber-400" />
-				<span>Enter Your API Keys</span>
-			</button>
-			<button
-				type="button"
-				onclick={() => (activeTab = 'security')}
-				class={`h-8 rounded-[6px] text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-					activeTab === 'security'
-						? 'bg-surface-1 text-text-1 border border-border shadow-sm'
-						: 'text-text-2 hover:text-text-1'
-				}`}
-			>
-				<Shield class="h-3.5 w-3.5 text-emerald-400" />
-				<span>Security & Sessions</span>
-			</button>
-		</div>
+			<!-- Scrollable Body -->
+			<div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
 
 		{#if activeTab === 'api-keys'}
 			<!-- BYOK / Admin Key Status Banner -->
@@ -617,11 +655,13 @@
 				<button
 					type="submit"
 					disabled={isSavingPassword}
-					class="w-full h-8 rounded-[6px] bg-brand-500 hover:bg-brand-600 text-white font-medium text-xs transition-colors cursor-pointer disabled:opacity-50"
+					class="w-full h-9 rounded-[6px] bg-brand-500 hover:bg-brand-400 text-[#0B0B0C] font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50"
 				>
 					{isSavingPassword ? 'Updating...' : 'Update Password & Revoke Other Devices'}
 				</button>
 			</form>
 		{/if}
+			</div>
+		</div>
 	</div>
 {/if}

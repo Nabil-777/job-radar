@@ -79,17 +79,22 @@
 	}
 </script>
 
+<svelte:window onkeydown={(e) => { if (isOpen && e.key === 'Escape') onClose(); }} />
+
 {#if isOpen}
 	<div
-		role="button"
-		tabindex="0"
-		aria-label="Close authentication modal"
+		aria-hidden="true"
 		onclick={onClose}
-		onkeydown={(e) => { if (e.key === 'Escape') onClose(); }}
-		class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm"
+		class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm"
 	></div>
 
-	<div class="fixed inset-x-4 top-16 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[440px] z-50 rounded-[10px] border border-border bg-surface-1 p-6 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150">
+	<div class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 pointer-events-none">
+		<div
+			role="dialog"
+			aria-modal="true"
+			aria-label={mode === 'login' ? 'Sign In to JobRadar' : 'Create Free Account'}
+			class="pointer-events-auto w-full max-w-[440px] max-h-[90vh] overflow-y-auto rounded-[10px] border border-border bg-surface-1 p-6 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150"
+		>
 		<div class="flex items-center justify-between">
 			<div class="flex items-center gap-2">
 				<Lock class="h-4 w-4 text-brand-400" />
@@ -259,6 +264,7 @@
 				<span>Full page</span>
 				<ArrowUpRight class="h-3 w-3" />
 			</a>
+		</div>
 		</div>
 	</div>
 {/if}
