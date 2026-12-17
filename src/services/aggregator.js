@@ -21,6 +21,7 @@ const { searchWorkingNomads } = require('./scrapers/workingNomadsService');
 const { searchLandingJobs } = require('./scrapers/landingJobsService');
 const { searchSwissDevJobs } = require('./scrapers/swissDevJobsService');
 const { searchEmploiMa } = require('./scrapers/emploiMaService');
+const { searchAtsBoards } = require('./scrapers/atsBoardsService');
 const { searchCustomProviders } = require('./customProvidersService');
 const { scraperHealthService } = require('./scraperHealthService');
 const { generateFingerprint } = require('../utils/fingerprint');
@@ -461,6 +462,17 @@ async function searchJobs(options = {}) {
         keywords: moroccoKw,
         experienceLevel,
         limit: Math.min(limit, 40)
+      }))
+    );
+  }
+
+  // 19b. Company career boards (Greenhouse / Lever public APIs), only jobs open to Morocco
+  if (source === 'all' || source === 'ats') {
+    tasks.push(
+      wrapProvider('ATS Boards (Greenhouse/Lever)', () => searchAtsBoards({
+        keywords: cleanKw,
+        experienceLevel,
+        limit: Math.min(limit, 60)
       }))
     );
   }
