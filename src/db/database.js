@@ -132,6 +132,42 @@ function initSchema() {
 
     CREATE INDEX IF NOT EXISTS idx_applications_status ON applications(status);
 
+    CREATE TABLE IF NOT EXISTS apply_queue (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      job_id TEXT NOT NULL,
+      job_title TEXT NOT NULL,
+      company TEXT NOT NULL,
+      location TEXT,
+      url TEXT,
+      source TEXT,
+      match_score INTEGER DEFAULT 0,
+      status TEXT DEFAULT 'ready',
+      language TEXT,
+      recipient_email TEXT,
+      email_subject TEXT,
+      email_body TEXT,
+      cover_letter TEXT,
+      cv_html TEXT,
+      ats_score INTEGER,
+      warnings_json TEXT,
+      error TEXT,
+      created_at TEXT,
+      updated_at TEXT,
+      UNIQUE(user_id, job_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_apply_queue_user_status ON apply_queue(user_id, status);
+
+    CREATE TABLE IF NOT EXISTS apply_agent_settings (
+      user_id TEXT PRIMARY KEY,
+      enabled INTEGER DEFAULT 0,
+      min_score INTEGER DEFAULT 70,
+      daily_limit INTEGER DEFAULT 5,
+      last_run_at TEXT,
+      updated_at TEXT
+    );
+
     CREATE TABLE IF NOT EXISTS user_profile (
       id TEXT PRIMARY KEY DEFAULT 'default',
       full_name TEXT,

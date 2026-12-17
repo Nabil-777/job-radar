@@ -3,6 +3,7 @@
 	import { updateApplicationStage, deleteApplication } from '#lib/api.js';
 	import { toast } from 'svelte-sonner';
 	import { ExternalLink, Trash2, ArrowRight, Bookmark, ChevronDown } from 'lucide-svelte';
+	import ApplyQueue from './ApplyQueue.svelte';
 
 	interface Props {
 		applications: Application[];
@@ -63,6 +64,8 @@
 			{applications.length} Total Applications
 		</span>
 	</div>
+
+	<ApplyQueue onApplied={onRefresh} />
 
 	{#if applications.length === 0}
 		<!-- Focused Empty State (avoids 6 giant blank columns on desktop & mobile) -->

@@ -1427,3 +1427,95 @@ export async function deleteAdminUser(userId: string): Promise<{ success: boolea
 	if (!res.ok) await handleApiError(res, 'Failed to delete user');
 	return res.json();
 }
+
+// Apply Queue: applications the agent prepared for review (nothing is sent automatically)
+export interface ApplyAgentSettings {
+	enabled: boolean;
+	minScore: number;
+	dailyLimit: number;
+	lastRunAt: string | null;
+}
+
+export interface ApplyQueueItem {
+	id: string;
+	jobId: string;
+	jobTitle: string;
+	company: string;
+	location: string;
+	url: string;
+	source: string;
+	matchScore: number;
+	atsScore: number | null;
+	status: 'ready' | 'error' | 'applied' | 'dismissed';
+	language: 'fr' | 'en' | null;
+	recipientEmail: string | null;
+	emailSubject: string;
+	emailBody: string;
+	coverLetter: string;
+	warnings: string[];
+	error: string | null;
+	createdAt: string;
+	cvHtml?: string;
+}
+
+export interface ApplyAgentRunResult {
+	ok: boolean;
+	reason: 'DISABLED' | 'NO_CV' | 'NO_LLM' | 'NO_MATCHES' | null;
+	prepared: number;
+	candidates?: number;
+	message: string | null;
+}
+
+export async function fetchApplyQueue(status = 'ready'): Promise<{ items: ApplyQueueItem[]; settings: ApplyAgentSettings }> {
+	const res = await fetch(`/api/apply-queue?status=${encodeURIComponent(status)}`, { headers: getHeaders(false), credentials: 'include' });
+	if (!res.ok) await handleApiError(res, 'Failed to load the Apply Queue');
+	return res.json();
+}
+
+export async function fetchApplyQueueItem(id: string): Promise<ApplyQueueItem> {
+	const res = await fetch(`/api/apply-queue/${encodeURIComponent(id)}`, { headers: getHeaders(false), credentials: 'include' });
+	if (!res.ok) await handleApiError(res, 'Failed to load this application');
+	return (await res.json()).item;
+}
+
+export async function saveApplyAgentSettings(settings: Partial<Omit<ApplyAgentSettings, 'lastRunAt'>>): Promise<ApplyAgentSettings> {
+	const res = await fetch('/api/apply-queue/settings', {
+		method: 'PUT',
+		headers: getHeaders(true),
+		credentials: 'include',
+		body: JSON.stringify(settings)
+	});
+	if (!res.ok) await handleApiError(res, 'Failed to save agent settings');
+	return (await res.json()).settings;
+}
+
+export async function runApplyAgentNow(): Promise<ApplyAgentRunResult> {
+	const res = await fetch('/api/apply-queue/run', { method: 'POST', headers: getHeaders(true), credentials: 'include' });
+	if (!res.ok) await handleApiError(res, 'The agent could not run');
+	return res.json();
+}
+
+export async function updateApplyQueueItem(
+	id: string,
+	patch: Partial<Pick<ApplyQueueItem, 'recipientEmail' | 'emailSubject' | 'emailBody' | 'coverLetter'>>
+): Promise<ApplyQueueItem> {
+	const res = await fetch(`/api/apply-queue/${encodeURIComponent(id)}`, {
+		method: 'PATCH',
+		headers: getHeaders(true),
+		credentials: 'include',
+		body: JSON.stringify(patch)
+	});
+	if (!res.ok) await handleApiError(res, 'Failed to save changes');
+	return (await res.json()).item;
+}
+
+export async function dismissApplyQueueItem(id: string): Promise<void> {
+	const res = await fetch(`/api/apply-queue/${encodeURIComponent(id)}/dismiss`, { method: 'POST', headers: getHeaders(true), credentials: 'include' });
+	if (!res.ok) await handleApiError(res, 'Failed to dismiss');
+}
+
+export async function markApplyQueueItemApplied(id: string): Promise<{ applicationId: string; followUpAt: string }> {
+	const res = await fetch(`/api/apply-queue/${encodeURIComponent(id)}/applied`, { method: 'POST', headers: getHeaders(true), credentials: 'include' });
+	if (!res.ok) await handleApiError(res, 'Failed to move it to the Tracker');
+	return res.json();
+}

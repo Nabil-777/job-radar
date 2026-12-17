@@ -24,6 +24,7 @@ const { searchJobs, DOMAIN_PRESETS } = require('./src/services/aggregator');
 const { scraperHealthService } = require('./src/services/scraperHealthService');
 const { startRadarCron } = require('./src/jobs/radarCron');
 const { startFreelanceAlertCron } = require('./src/jobs/freelanceAlertCron');
+const { startApplyAgentCron } = require('./src/jobs/applyAgentCron');
 
 // Middleware
 const { requestIdMiddleware, errorHandler } = require('./src/middleware/error.middleware');
@@ -37,6 +38,7 @@ const providersRoutes = require('./src/routes/providers.routes');
 const aiRoutes = require('./src/routes/ai.routes');
 const freelanceRoutes = require('./src/routes/freelance.routes');
 const adminRoutes = require('./src/routes/admin.routes');
+const applyQueueRoutes = require('./src/routes/applyQueue.routes');
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -134,6 +136,7 @@ app.use('/api/auth/signup', authLimiter);
 app.use('/api/auth/change-password', authLimiter);
 app.use('/api/ai/', aiLimiter);
 app.use('/api/cover-letter/', aiLimiter);
+app.use('/api/apply-queue/run', aiLimiter);
 
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true, limit: '5mb' }));
@@ -167,6 +170,7 @@ app.use('/api/ai', aiRoutes);
 app.use('/api/cover-letter', aiRoutes); // Backwards compatibility
 app.use('/api/freelance', freelanceRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/apply-queue', applyQueueRoutes);
 
 // Health Check Route
 app.get('/api/health', (req, res) => {
@@ -227,6 +231,7 @@ if (require.main === module) {
     // Start background job discovery sweeps & freelance sniper alert watcher
     startRadarCron(searchJobs);
     startFreelanceAlertCron();
+    startApplyAgentCron();
   });
 }
 
