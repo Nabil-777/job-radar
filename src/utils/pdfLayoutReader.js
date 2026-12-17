@@ -1,9 +1,60 @@
 const { pathToFileURL } = require('url');
 
+/**
+ * pdfjs-dist v5 needs DOMMatrix / Path2D / ImageData as globals at import time
+ * (it builds `new DOMMatrix()` at module top level). Locally it borrows them from
+ * the optional native @napi-rs/canvas, but Vercel's file tracer never bundles that
+ * package, so on serverless the import dies with "DOMMatrix is not defined" and
+ * every CV upload fails. Text extraction never renders, so inert stand-ins suffice.
+ */
+function ensurePdfjsGlobals() {
+  if (typeof globalThis.DOMMatrix === 'undefined') {
+    try {
+      const canvas = require('@napi-rs/canvas');
+      if (canvas.DOMMatrix) globalThis.DOMMatrix = canvas.DOMMatrix;
+      if (canvas.Path2D && typeof globalThis.Path2D === 'undefined') globalThis.Path2D = canvas.Path2D;
+      if (canvas.ImageData && typeof globalThis.ImageData === 'undefined') globalThis.ImageData = canvas.ImageData;
+    } catch (_) {
+      // Native canvas not available (e.g. Vercel): fall through to the stubs below.
+    }
+  }
+  if (typeof globalThis.DOMMatrix === 'undefined') {
+    globalThis.DOMMatrix = class DOMMatrix {
+      constructor(init) {
+        const m = Array.isArray(init) && init.length === 6 ? init : [1, 0, 0, 1, 0, 0];
+        [this.a, this.b, this.c, this.d, this.e, this.f] = m;
+      }
+      multiplySelf() { return this; }
+      preMultiplySelf() { return this; }
+      invertSelf() { return this; }
+      translate() { return this; }
+      scale() { return this; }
+    };
+  }
+  if (typeof globalThis.Path2D === 'undefined') {
+    globalThis.Path2D = class Path2D { addPath() {} };
+  }
+  if (typeof globalThis.ImageData === 'undefined') {
+    globalThis.ImageData = class ImageData {
+      constructor(data, width, height) { Object.assign(this, { data, width, height }); }
+    };
+  }
+}
+
 let cachedPdfjs = null;
 async function getPdfJs() {
   if (cachedPdfjs) return cachedPdfjs;
+  ensurePdfjsGlobals();
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  // Hand pdfjs its worker directly: a literal import is something Vercel's tracer
+  // follows, whereas the workerSrc path pdfjs would import at runtime is not.
+  if (!globalThis.pdfjsWorker) {
+    try {
+      globalThis.pdfjsWorker = await import('pdfjs-dist/legacy/build/pdf.worker.mjs');
+    } catch (_) {
+      // Fall back to workerSrc below.
+    }
+  }
   if (pdfjs.GlobalWorkerOptions) {
     try {
       const workerPath = require.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs');
