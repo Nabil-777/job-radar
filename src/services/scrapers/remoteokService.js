@@ -1,4 +1,4 @@
-const { BaseScraper } = require('./baseScraper');
+const { BaseScraper, matchesKeywords } = require('./baseScraper');
 const scraper = new BaseScraper('RemoteOK');
 
 async function searchRemoteOK({ keywords = '', experienceLevel = 'all', limit = 25 } = {}) {
@@ -14,7 +14,7 @@ async function searchRemoteOK({ keywords = '', experienceLevel = 'all', limit = 
 
       const title = item.position;
       const tags = (item.tags || []).map(t => t.toLowerCase());
-      if (kwLower && !title.toLowerCase().includes(kwLower) && !tags.some(t => t.includes(kwLower))) continue;
+      if (!matchesKeywords(keywords, title, tags.join(' '))) continue;
 
       const job = scraper.normalize({
         id: `remoteok-${item.id}`,

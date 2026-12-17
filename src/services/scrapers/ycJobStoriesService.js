@@ -1,4 +1,4 @@
-const { BaseScraper } = require('./baseScraper');
+const { BaseScraper, matchesKeywords } = require('./baseScraper');
 const scraper = new BaseScraper('Y Combinator (YC)');
 
 async function searchYCJobs({ keywords = '', experienceLevel = 'all', limit = 15 } = {}) {
@@ -13,7 +13,7 @@ async function searchYCJobs({ keywords = '', experienceLevel = 'all', limit = 15
     for (const item of items) {
       if (!item?.title || jobs.length >= limit) continue;
       const title = item.title;
-      if (kwLower && !title.toLowerCase().includes(kwLower)) continue;
+      if (!matchesKeywords(keywords, title)) continue;
 
       const job = scraper.normalize({
         id: `yc-${item.id}`,

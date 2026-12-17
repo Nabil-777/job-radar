@@ -1,4 +1,4 @@
-const { BaseScraper } = require('./baseScraper');
+const { BaseScraper, matchesKeywords } = require('./baseScraper');
 const scraper = new BaseScraper('WeTech Maroc');
 
 async function searchWeTech({ keywords = '', experienceLevel = 'all', limit = 15 } = {}) {
@@ -12,7 +12,7 @@ async function searchWeTech({ keywords = '', experienceLevel = 'all', limit = 15
       const link = $(el).attr('href');
       const title = $(el).text().replace(/\s+/g, ' ').trim();
       if (!title || title.length < 4 || title.toLowerCase().includes('voir plus')) return;
-      if (kwLower && kwLower !== 'software engineer' && !title.toLowerCase().includes(kwLower)) return;
+      if (kwLower && !matchesKeywords(keywords, title)) return;
 
       const slugMatch = (link || '').match(/\/offre-emploi\/([a-z0-9]+)-/i);
       const company = (slugMatch && slugMatch[1].length > 2)

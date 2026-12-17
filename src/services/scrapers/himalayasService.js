@@ -1,4 +1,4 @@
-const { BaseScraper } = require('./baseScraper');
+const { BaseScraper, matchesKeywords } = require('./baseScraper');
 const scraper = new BaseScraper('Himalayas');
 
 async function searchHimalayas({ keywords = '', experienceLevel = 'all', limit = 25 } = {}) {
@@ -14,7 +14,7 @@ async function searchHimalayas({ keywords = '', experienceLevel = 'all', limit =
 
       const title = item.title;
       const tags = (item.categories || []).concat(item.skills || []).map(t => t.toLowerCase());
-      if (kwLower && !title.toLowerCase().includes(kwLower) && !tags.some(t => t.includes(kwLower))) continue;
+      if (!matchesKeywords(keywords, title, tags.join(' '))) continue;
 
       const salary = item.minSalary && item.maxSalary
         ? `$${item.minSalary.toLocaleString()} - $${item.maxSalary.toLocaleString()} ${item.currency || 'USD'}`

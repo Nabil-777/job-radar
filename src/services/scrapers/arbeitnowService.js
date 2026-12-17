@@ -1,4 +1,4 @@
-const { BaseScraper } = require('./baseScraper');
+const { BaseScraper, matchesKeywords } = require('./baseScraper');
 const scraper = new BaseScraper('Arbeitnow');
 
 async function searchArbeitnow({ keywords = '', experienceLevel = 'all', limit = 25 } = {}) {
@@ -14,7 +14,7 @@ async function searchArbeitnow({ keywords = '', experienceLevel = 'all', limit =
 
       const title = item.title;
       const tags = (item.tags || []).map(t => t.toLowerCase());
-      if (kwLower && !title.toLowerCase().includes(kwLower) && !tags.some(t => t.includes(kwLower))) continue;
+      if (!matchesKeywords(keywords, title, tags.join(' '))) continue;
 
       const job = scraper.normalize({
         id: `arbeitnow-${item.slug || Math.random().toString(36).substring(7)}`,

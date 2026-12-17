@@ -236,7 +236,7 @@ async function searchJobs(options = {}) {
       wrapProvider('Talent.com (Maroc)', () => searchTalentMorocco({
         keywords: moroccoKw,
         experienceLevel,
-        limit: Math.min(limit, 20)
+        limit: Math.min(limit, 50)
       }))
     );
   }
@@ -247,7 +247,7 @@ async function searchJobs(options = {}) {
       wrapProvider('Jobzyn.com', () => searchJobzyn({
         keywords: moroccoKw,
         experienceLevel,
-        limit: Math.min(limit, 25)
+        limit: Math.min(limit, 60)
       }))
     );
   }
@@ -258,7 +258,7 @@ async function searchJobs(options = {}) {
       wrapProvider('WeTech.ma', () => searchWeTech({
         keywords: moroccoKw,
         experienceLevel,
-        limit: Math.min(limit, 20)
+        limit: Math.min(limit, 30)
       }))
     );
   }
@@ -269,7 +269,7 @@ async function searchJobs(options = {}) {
       wrapProvider('Morocco Top ESN Hub', () => searchMoroccoESNs({
         keywords: moroccoKw,
         experienceLevel,
-        limit: Math.min(limit, 25)
+        limit: Math.min(limit, 40)
       }))
     );
   }
@@ -280,7 +280,7 @@ async function searchJobs(options = {}) {
       wrapProvider('Rekrute.com', () => searchRekrute({
         keywords: moroccoKw,
         experienceLevel,
-        limit: Math.min(limit, isMorocco ? 25 : 15)
+        limit: Math.min(limit, isMorocco ? 50 : 30)
       }))
     );
   }
@@ -291,7 +291,7 @@ async function searchJobs(options = {}) {
       wrapProvider('Dreamjob.ma', () => searchDreamjob({
         keywords: moroccoKw,
         experienceLevel,
-        limit: Math.min(limit, isMorocco ? 20 : 15)
+        limit: Math.min(limit, isMorocco ? 40 : 25)
       }))
     );
   }
@@ -302,7 +302,7 @@ async function searchJobs(options = {}) {
       wrapProvider('Joblia.ma', () => searchJoblia({
         keywords: moroccoKw,
         experienceLevel,
-        limit: Math.min(limit, isMorocco ? 20 : 12)
+        limit: Math.min(limit, isMorocco ? 30 : 20)
       }))
     );
   }
@@ -325,7 +325,7 @@ async function searchJobs(options = {}) {
       wrapProvider('Relocate.me', () => searchRelocate({
         keywords: cleanKw,
         experienceLevel,
-        limit: Math.min(limit, 15)
+        limit: Math.min(limit, 25)
       }))
     );
   }
@@ -336,7 +336,7 @@ async function searchJobs(options = {}) {
       wrapProvider('Y Combinator', () => searchYCJobs({
         keywords: cleanKw,
         experienceLevel,
-        limit: Math.min(limit, 10)
+        limit: Math.min(limit, 20)
       }))
     );
   }
@@ -347,7 +347,7 @@ async function searchJobs(options = {}) {
       wrapProvider('Himalayas', () => searchHimalayas({
         keywords: cleanKw,
         experienceLevel,
-        limit: Math.min(limit, 20)
+        limit: Math.min(limit, 50)
       }))
     );
   }
@@ -358,7 +358,7 @@ async function searchJobs(options = {}) {
       wrapProvider('Jobicy', () => searchJobicy({
         keywords: cleanKw,
         experienceLevel,
-        limit: Math.min(limit, 20)
+        limit: Math.min(limit, 50)
       }))
     );
   }
@@ -369,7 +369,7 @@ async function searchJobs(options = {}) {
       wrapProvider('WeWorkRemotely', () => searchWeWorkRemotely({
         keywords: cleanKw,
         experienceLevel,
-        limit: Math.min(limit, 15)
+        limit: Math.min(limit, 30)
       }))
     );
   }
@@ -381,7 +381,7 @@ async function searchJobs(options = {}) {
         keywords: cleanKw,
         category: remotiveCategory,
         experienceLevel,
-        limit: Math.min(limit, 20)
+        limit: Math.min(limit, 40)
       }))
     );
   }
@@ -392,7 +392,7 @@ async function searchJobs(options = {}) {
       wrapProvider('RemoteOK', () => searchRemoteOK({
         keywords: cleanKw,
         experienceLevel,
-        limit: Math.min(limit, 20)
+        limit: Math.min(limit, 50)
       }))
     );
   }
@@ -403,7 +403,7 @@ async function searchJobs(options = {}) {
       wrapProvider('Arbeitnow', () => searchArbeitnow({
         keywords: cleanKw,
         experienceLevel,
-        limit: Math.min(limit, 20)
+        limit: Math.min(limit, 50)
       }))
     );
   }
@@ -414,7 +414,7 @@ async function searchJobs(options = {}) {
       wrapProvider('Hacker News', () => searchHackerNews({
         keywords: cleanKw,
         experienceLevel,
-        limit: Math.min(limit, 15)
+        limit: Math.min(limit, 30)
       }))
     );
   }
@@ -425,7 +425,7 @@ async function searchJobs(options = {}) {
       wrapProvider('WorkingNomads', () => searchWorkingNomads({
         keywords: cleanKw,
         experienceLevel,
-        limit: Math.min(limit, 20)
+        limit: Math.min(limit, 40)
       }))
     );
   }
@@ -436,7 +436,7 @@ async function searchJobs(options = {}) {
       wrapProvider('Landing.jobs (EU)', () => searchLandingJobs({
         keywords: cleanKw,
         experienceLevel,
-        limit: Math.min(limit, 20)
+        limit: Math.min(limit, 40)
       }))
     );
   }
@@ -447,7 +447,7 @@ async function searchJobs(options = {}) {
       wrapProvider('SwissDevJobs', () => searchSwissDevJobs({
         keywords: cleanKw,
         experienceLevel,
-        limit: Math.min(limit, 15)
+        limit: Math.min(limit, 30)
       }))
     );
   }
@@ -458,7 +458,7 @@ async function searchJobs(options = {}) {
       wrapProvider('Emploi.ma', () => searchEmploiMa({
         keywords: moroccoKw,
         experienceLevel,
-        limit: Math.min(limit, 25)
+        limit: Math.min(limit, 40)
       }))
     );
   }

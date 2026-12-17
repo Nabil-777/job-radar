@@ -1,4 +1,4 @@
-const { BaseScraper } = require('./baseScraper');
+const { BaseScraper, matchesKeywords } = require('./baseScraper');
 const scraper = new BaseScraper('Jobicy');
 
 async function searchJobicy({ keywords = '', experienceLevel = 'all', limit = 25 } = {}) {
@@ -13,7 +13,7 @@ async function searchJobicy({ keywords = '', experienceLevel = 'all', limit = 25
       if (!item.jobTitle) continue;
       const title = item.jobTitle;
       const tags = `${Array.isArray(item.jobIndustries) ? item.jobIndustries.join(' ') : (item.jobIndustries || '')} ${Array.isArray(item.jobGeo) ? item.jobGeo.join(' ') : (item.jobGeo || '')}`.toLowerCase();
-      if (kwLower && !title.toLowerCase().includes(kwLower) && !tags.includes(kwLower)) continue;
+      if (!matchesKeywords(keywords, title, [].concat(tags || []).join(' '))) continue;
 
       const salary = item.annualSalaryMin ? `$${item.annualSalaryMin.toLocaleString()} - $${item.annualSalaryMax?.toLocaleString()} ${item.salaryCurrency || ''}` : '';
       const job = scraper.normalize({

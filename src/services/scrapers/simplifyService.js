@@ -1,4 +1,4 @@
-const { BaseScraper } = require('./baseScraper');
+const { BaseScraper, matchesKeywords } = require('./baseScraper');
 const scraper = new BaseScraper('GitHub Tech Index');
 let cache = { data: null, time: 0 };
 
@@ -36,7 +36,7 @@ async function searchSimplify({ keywords = '', experienceLevel = 'all', limit = 
     return (cache.data || []).filter(j => {
       if (experienceLevel === 'internship' && j.experienceLevel !== 'Internship') return false;
       if (experienceLevel === 'entry' && !['Entry Level / Junior', 'Internship'].includes(j.experienceLevel)) return false;
-      return !kwLower || j.title.toLowerCase().includes(kwLower) || j.company.toLowerCase().includes(kwLower);
+      return !kwLower || matchesKeywords(keywords, j.title, j.company);
     }).slice(0, limit);
   } catch (err) {
     return [];

@@ -1,4 +1,4 @@
-const { BaseScraper } = require('./baseScraper');
+const { BaseScraper, matchesKeywords } = require('./baseScraper');
 const scraper = new BaseScraper('WeWorkRemotely');
 const FEEDS = [
   'https://weworkremotely.com/categories/remote-programming-jobs.rss',
@@ -24,7 +24,7 @@ async function searchWeWorkRemotely({ keywords = '', experienceLevel = 'all', li
         const title = (parts[1] || rawTitle).trim();
         const link = item.find('link').text().trim();
         const desc = item.find('description').text().trim();
-        if (kwLower && !`${title} ${company} ${desc}`.toLowerCase().includes(kwLower)) return;
+        if (!matchesKeywords(keywords, title, desc)) return;
 
         const job = scraper.normalize({
           title, company, location: 'Remote (Worldwide)',

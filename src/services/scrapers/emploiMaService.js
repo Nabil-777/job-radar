@@ -1,4 +1,4 @@
-const { BaseScraper } = require('./baseScraper');
+const { BaseScraper, matchesKeywords } = require('./baseScraper');
 const scraper = new BaseScraper('Emploi.ma');
 
 async function searchEmploiMa({ keywords = '', experienceLevel = 'all', limit = 25 } = {}) {
@@ -20,7 +20,7 @@ async function searchEmploiMa({ keywords = '', experienceLevel = 'all', limit = 
 
       const company = $(el).find('.card-job-company, .company-title, a[href*="/recruteur/"]').first().text().trim() || 'Entreprise IT au Maroc';
       const desc = $(el).find('.card-job-description').text().trim();
-      if (kwLower && !title.toLowerCase().includes(kwLower) && !company.toLowerCase().includes(kwLower) && !desc.toLowerCase().includes(kwLower)) return;
+      if (kwLower && !matchesKeywords(kwLower, title, company, desc)) return;
 
       const job = scraper.normalize({
         id: `emploi-ma-${Buffer.from(href).toString('hex').slice(0, 10)}`,

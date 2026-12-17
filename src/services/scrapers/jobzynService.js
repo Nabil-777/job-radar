@@ -1,11 +1,11 @@
-const { BaseScraper } = require('./baseScraper');
+const { BaseScraper, matchesKeywords } = require('./baseScraper');
 const scraper = new BaseScraper('Jobzyn (Startups Maroc)');
 
 async function searchJobzyn({ keywords = '', experienceLevel = 'all', limit = 25 } = {}) {
   try {
     const rawKw = /^software engineer$/i.test(keywords.trim()) ? '' : keywords.trim();
     const urlKw = experienceLevel === 'internship' ? (rawKw || 'stage') : rawKw;
-    const url = `https://www.jobzyn.com/fr/jobs/maroc?pageSize=40${urlKw ? `&searchQuery=${encodeURIComponent(urlKw)}` : ''}`;
+    const url = `https://www.jobzyn.com/fr/jobs/maroc?pageSize=100${urlKw ? `&searchQuery=${encodeURIComponent(urlKw)}` : ''}`;
     const $ = await scraper.fetchHtml(url);
     const jobs = [];
     const kwLower = rawKw.toLowerCase();
@@ -18,8 +18,7 @@ async function searchJobzyn({ keywords = '', experienceLevel = 'all', limit = 25
       if (!link || !title) return;
 
       const company = card.find('p').first().text().trim() || 'Moroccan Startup';
-      if (kwLower && !title.toLowerCase().includes(kwLower) && !company.toLowerCase().includes(kwLower)) return;
-      if (!kwLower && !/dev|dével|inform|soft|data|cloud|web|mobile|cyber|réseau|système|logiciel|full.?stack|front|back|devops|qa|bi|tech|engineer|ingénieur|ia|ai/i.test(title)) return;
+      if (!matchesKeywords(kwLower, title)) return;
 
       const loc = card.find('span.font-semibold:contains("Casablanca"), span.font-semibold:contains("Rabat"), span.font-semibold:contains("Maroc")').first().text().trim() || 'Morocco';
       const isRemote = card.text().toLowerCase().includes('remote') || card.text().toLowerCase().includes('télétravail');

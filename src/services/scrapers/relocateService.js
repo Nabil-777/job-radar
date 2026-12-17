@@ -1,4 +1,4 @@
-const { BaseScraper } = require('./baseScraper');
+const { BaseScraper, matchesKeywords } = require('./baseScraper');
 const scraper = new BaseScraper('Relocate.me (Visa)');
 
 async function searchRelocate({ keywords = '', experienceLevel = 'all', limit = 20 } = {}) {
@@ -18,7 +18,7 @@ async function searchRelocate({ keywords = '', experienceLevel = 'all', limit = 
       if (!link.startsWith('http')) link = 'https://relocate.me' + link;
 
       const company = card.find('.job__company').text().replace(/\s+/g, ' ').trim() || 'Tech Company';
-      if (kwLower && !title.toLowerCase().includes(kwLower) && !company.toLowerCase().includes(kwLower)) return;
+      if (!matchesKeywords(keywords, title, company)) return;
 
       const location = card.find('.job__country').text().trim() || 'Europe (Visa Sponsored)';
 

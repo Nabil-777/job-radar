@@ -224,6 +224,25 @@ class BaseScraper {
     return this.parseHtml(res.data);
   }
 
+  /**
+   * Walk paginated HTML results: calls onPage($, page) for page 1..maxPages.
+   * onPage returns how many result cards the page had; an empty page ends the
+   * walk, as does shouldStop() (e.g. once the job limit is reached).
+   * A failure on page 1 throws; a failure on a later page just stops.
+   */
+  async eachPage(urlForPage, maxPages, onPage, shouldStop = () => false) {
+    for (let page = 1; page <= maxPages && !shouldStop(); page++) {
+      let $;
+      try {
+        $ = await this.fetchHtml(urlForPage(page));
+      } catch (err) {
+        if (page === 1) throw err;
+        break;
+      }
+      if (onPage($, page) === 0) break;
+    }
+  }
+
   async fetchJson(url, config = {}) {
     const res = await this.fetchWithRetry(url, { ...config, responseType: 'json' });
     return res.data;
@@ -238,8 +257,69 @@ class BaseScraper {
   }
 }
 
+
+/*
+ * Keyword matching shared by all scrapers.
+ *
+ * The old filters required the whole query as one substring ("software
+ * engineer"), which dropped most real titles ("Backend Developer",
+ * "Ingénieur DevOps"). Now:
+ *  - no query, or the generic default → any tech role (EN + FR)
+ *  - otherwise → at least one significant query word appears as a word
+ */
+const GENERIC_QUERIES = new Set([
+  '', 'software engineer', 'software developer', 'developer', 'engineer',
+  'informatique', 'it', 'tech', 'développeur', 'developpeur', 'ingénieur informatique'
+]);
+const GENERIC_WORDS = new Set([
+  'software', 'engineer', 'engineering', 'developer', 'development', 'dev', 'développeur', 'developpeur',
+  'ingénieur', 'ingenieur', 'informatique', 'job', 'jobs', 'role', 'or', 'and', 'et', 'ou', 'de', 'des',
+  'the', 'a', 'en', 'in', 'remote', 'junior', 'senior', 'stage', 'intern', 'internship', 'pfe'
+]);
+const TECH_ROLE_RE = /\b(developer|developpeur|engineer|ingenieur|software|logiciel|programm\w*|coder|frontend|front[- ]end|backend|back[- ]end|full[- ]?stack|devops|devsecops|sre|cloud|aws|azure|gcp|data|machine learning|deep learning|ml|ai|ia|llm|nlp|cyber\w*|security|securite|pentest\w*|soc|qa|quality assurance|test\w*|automation|mobile|android|ios|flutter|react|angular|vue|node(?:\.?js)?|java|javascript|typescript|python|php|laravel|symfony|django|\.net|dotnet|c#|c\+\+|golang|rust|kotlin|swift|web|webmaster|ux|ui|it|informatique|support technique|helpdesk|help desk|reseau\w*|network\w*|systeme\w*|sysadmin|administrateur|database|dba|sql|bi|power ?bi|analyst|analyste|architect\w*|tech lead|cto|scrum|product owner|erp|sap|odoo|crm|salesforce|blockchain|embedded|embarque|iot|game)\b/;
+
+function normalizeText(text = '') {
+  return String(text)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+function escapeRe(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function isTechRole(...fields) {
+  return TECH_ROLE_RE.test(normalizeText(fields.filter(Boolean).join(' ')));
+}
+
+function matchesKeywords(keywords = '', ...fields) {
+  const query = normalizeText(keywords).trim();
+  if (GENERIC_QUERIES.has(query)) return isTechRole(...fields);
+
+  const haystack = normalizeText(fields.filter(Boolean).join(' '));
+  const compact = haystack.replace(/[\s_-]+/g, '');
+  const words = query
+    .replace(/[()"]/g, ' ')
+    .split(/[\s,/|]+/)
+    .filter(w => w.length > 1 && !GENERIC_WORDS.has(w));
+  // Only generic words (e.g. "junior developer"): fall back to tech relevance
+  if (words.length === 0) return isTechRole(...fields);
+
+  return words.some(w => {
+    if (new RegExp(`(^|[^a-z0-9+#.])${escapeRe(w)}($|[^a-z0-9+#])`).test(haystack)) return true;
+    // compound spellings: "fullstack" vs "full stack", "devops" vs "dev ops"
+    if (w.length >= 5 && compact.includes(w)) return true;
+    // EN/FR variants of long words: "cybersecurity" ~ "cybersécurité", "security" ~ "sécurité"
+    return w.length >= 8 && new RegExp(`(^|[^a-z0-9])${escapeRe(w.slice(0, 7))}`).test(haystack);
+  });
+}
+
 module.exports = {
   BaseScraper,
+  matchesKeywords,
+  isTechRole,
+  normalizeText,
   createJob,
   detectExperienceLevel,
   detectContractType,
