@@ -97,45 +97,59 @@ test('Remote SQLite Persistence Sync (Supabase Storage & Vercel Blob)', async (t
     delete process.env.ENABLE_REMOTE_SYNC_IN_TEST;
   });
 
-  await t.test('Vercel Blob push & pull restores database snapshot', async () => {
+  await t.test('Vercel Blob private-store push & pull restores database snapshot and honors ETag 304', async () => {
     _resetSyncStateForTests();
     process.env.ENABLE_REMOTE_SYNC_IN_TEST = '1';
     process.env.BLOB_READ_WRITE_TOKEN = 'vercel_blob_rw_test_token';
+    delete process.env.BLOB_ACCESS;
 
     assert.equal(getPersistenceMode(), 'vercel-blob');
 
     let blobBytes = null;
-    const blobUrl = 'https://xyz.public.blob.vercel-storage.com/jobradar.db';
-    const mockFetch = async (url, opts = {}) => {
-      if (opts.method === 'PUT' && url.includes('blob.vercel-storage.com/jobradar.db')) {
-        blobBytes = Buffer.from(opts.body);
-        return { ok: true, status: 200, json: async () => ({ url: blobUrl }) };
+    let blobEtag = '"blob-etag-v1"';
+    const seenAccess = [];
+    const blobUrl = 'https://xyz.private.blob.vercel-storage.com/jobradar.db';
+    const mockBlobClient = {
+      put: async (pathname, body, opts) => {
+        assert.equal(pathname, 'jobradar.db');
+        assert.equal(opts.access, 'private');
+        assert.equal(opts.allowOverwrite, true);
+        assert.equal(opts.addRandomSuffix, false);
+        seenAccess.push(opts.access);
+        blobBytes = Buffer.from(body);
+        return { url: blobUrl, pathname, etag: blobEtag };
+      },
+      get: async (pathname, opts) => {
+        assert.equal(pathname, 'jobradar.db');
+        assert.equal(opts.access, 'private');
+        assert.equal(opts.useCache, false);
+        if (!blobBytes) return null;
+        if (opts.ifNoneMatch === blobEtag) {
+          return { statusCode: 304, stream: null, blob: { etag: blobEtag, url: blobUrl } };
+        }
+        const stream = new ReadableStream({
+          start(controller) {
+            controller.enqueue(new Uint8Array(blobBytes));
+            controller.close();
+          }
+        });
+        return { statusCode: 200, stream, blob: { etag: blobEtag, url: blobUrl } };
       }
-      if (url.includes('blob.vercel-storage.com?prefix=jobradar.db')) {
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
-            blobs: blobBytes ? [{ pathname: 'jobradar.db', url: blobUrl, uploadedAt: '2026-12-14T20:00:00.000Z' }] : []
-          })
-        };
-      }
-      if (url === blobUrl) {
-        return { ok: true, status: 200, arrayBuffer: async () => blobBytes };
-      }
-      return { ok: false, status: 404 };
     };
 
-    const ok = await pushRemoteDatabase({ fetchFn: mockFetch });
+    const ok = await pushRemoteDatabase({ blobClient: mockBlobClient });
     assert.equal(ok, true);
     assert.ok(blobBytes && blobBytes.length > 4096);
+    assert.deepEqual(seenAccess, ['private']);
 
     _resetSyncStateForTests();
-    const pull = await pullRemoteDatabase({ force: true, fetchFn: mockFetch });
+    const pull = await pullRemoteDatabase({ force: true, blobClient: mockBlobClient });
     assert.equal(pull.updated, true);
+    assert.equal(pull.status, 200);
 
-    const same = await pullRemoteDatabase({ force: true, fetchFn: mockFetch });
+    const same = await pullRemoteDatabase({ force: true, blobClient: mockBlobClient });
     assert.equal(same.status, 304);
+    assert.equal(same.updated, false);
 
     delete process.env.BLOB_READ_WRITE_TOKEN;
     delete process.env.ENABLE_REMOTE_SYNC_IN_TEST;
