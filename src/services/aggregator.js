@@ -453,7 +453,9 @@ async function searchJobs(options = {}) {
   }
 
   // 19. Emploi.ma (Morocco IT Section)
-  if ((source === 'all' || source === 'emploi-ma') && (isMorocco || location === 'Worldwide')) {
+  // Off in the 'all' sweep since Dec 2026: the site answers every automated
+  // request with 403, so it only cost time. Still reachable with source=emploi-ma.
+  if (source === 'emploi-ma' && (isMorocco || location === 'Worldwide')) {
     tasks.push(
       wrapProvider('Emploi.ma', () => searchEmploiMa({
         keywords: moroccoKw,

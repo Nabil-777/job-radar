@@ -1,4 +1,4 @@
-const { BaseScraper } = require('./baseScraper');
+const { BaseScraper, matchesKeywords } = require('./baseScraper');
 const scraper = new BaseScraper('HackerNews (YC)');
 
 async function searchHackerNews({ keywords = '', experienceLevel = 'all', limit = 15 } = {}) {
@@ -6,15 +6,14 @@ async function searchHackerNews({ keywords = '', experienceLevel = 'all', limit 
     const stories = await scraper.fetchJson('https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring&hitsPerPage=6');
     const thread = (stories?.hits || []).find((h) => /who is hiring/i.test(h.title || ''));
     if (!thread?.objectID) return [];
-    const data = await scraper.fetchJson(`https://hn.algolia.com/api/v1/search_by_date?tags=comment,story_${thread.objectID}&hitsPerPage=60`);
-    const kwTokens = keywords.toLowerCase().trim().split(/\s+/).filter((t) => t.length > 2 && t !== 'or');
+    const data = await scraper.fetchJson(`https://hn.algolia.com/api/v1/search_by_date?tags=comment,story_${thread.objectID}&hitsPerPage=1000`); // whole thread: ~400 comments, ~150 top-level job posts
     const threadId = Number(thread.objectID);
     const jobs = [];
     for (const c of data?.hits || []) {
       if (jobs.length >= limit) break;
       if (c.parent_id !== threadId || !c.comment_text) continue;
       const rawText = c.comment_text.replace(/<[^>]*>?/gm, ' ').replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#x2F;/g, '/').replace(/\s+/g, ' ').trim();
-      if (kwTokens.length && !kwTokens.some((tok) => rawText.toLowerCase().includes(tok))) continue;
+      if (!matchesKeywords(keywords, rawText)) continue;
       const parts = rawText.slice(0, 140).split('|').map((p) => p.trim());
       const job = scraper.normalize({
         id: `hn-${c.objectID}`,
