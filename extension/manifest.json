@@ -17,8 +17,8 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "cvs/CV_Nabil_Baghoughi_EN.pdf",
-        "cvs/CV_Nabil_Baghoughi_FR.pdf"
+        "cvs/CV_EN.pdf",
+        "cvs/CV_FR.pdf"
       ],
       "matches": ["<all_urls>"]
     }

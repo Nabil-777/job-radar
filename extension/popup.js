@@ -117,6 +117,7 @@ async function runAttachCvOnly() {
     cvOption.enabled = true;
     const res = await chrome.tabs.sendMessage(tab.id, {
       type: 'ATTACH_CV_ONLY',
+      profile: currentProfile,
       lang,
       cvOption
     });
@@ -234,7 +235,7 @@ document.getElementById('btnResetProfile').addEventListener('click', async () =>
   currentProfile = { ...window.JOBRADAR_DEFAULT_PROFILE };
   await chrome.storage.local.set({ jobradarProfile: currentProfile });
   await loadState();
-  setStatus('profileStatus', 'Reset to Nabil verified defaults.');
+  setStatus('profileStatus', 'Reset to profile defaults.');
 });
 
 document.getElementById('btnSaveAi').addEventListener('click', async () => {

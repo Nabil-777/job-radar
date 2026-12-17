@@ -27,14 +27,14 @@ gitignored. Create them once after cloning:
    mkdir -p extension/cvs
    ```
 
-   Put your two CV PDFs in `extension/cvs/` with exactly these names, which
-   `manifest.json` and `content.js` expect:
+   Put your two CV PDFs in `extension/cvs/` with exactly these names:
 
-   - `cvs/CV_Nabil_Baghoughi_EN.pdf`: English CV
-   - `cvs/CV_Nabil_Baghoughi_FR.pdf`: French CV
+   - `cvs/CV_EN.pdf`: English CV
+   - `cvs/CV_FR.pdf`: French CV
 
-   To use other file names, change them in `manifest.json`
-   (`web_accessible_resources`) and in `content.js`.
+   When the extension uploads a CV, it renames it from the `fullName` in your
+   profile, so the employer receives e.g. `CV_First_Last_EN.pdf`, not
+   `CV_EN.pdf`. With no name set, it uploads `CV_EN.pdf` / `CV_FR.pdf`.
 
 3. **Load in Chrome**
 

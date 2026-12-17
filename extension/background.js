@@ -19,7 +19,7 @@ async function handleAiAnswers({ questions, pageTitle, pageUrl, lang, profile, a
 
   const targetLang = lang === 'fr' ? 'French (with proper French accents)' : 'English';
   const systemPrompt = [
-    'You are an honest, concise job application assistant filling open-ended screening questions for Nabil Baghoughi.',
+    'You are an honest, concise job application assistant filling open-ended screening questions for the candidate described in the profile below.',
     `Write every answer in ${targetLang}.`,
     'STRICT RULES:',
     '1. Ground every answer ONLY in the verified candidate profile JSON provided below. NEVER invent degrees, companies, years of experience, or unbuilt projects.',

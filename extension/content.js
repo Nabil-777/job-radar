@@ -244,7 +244,17 @@
     return arr;
   }
 
-  async function autoAttachCvPdf(lang, cvOption) {
+  // Bundled CV assets live at cvs/CV_EN.pdf and cvs/CV_FR.pdf (generic names).
+  // The file name sent to the employer is built from the profile's full name.
+  function cvUploadName(profile, lang) {
+    const suffix = lang === 'fr' ? 'FR' : 'EN';
+    const name = String(profile?.fullName || '')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+    return name ? `CV_${name}_${suffix}.pdf` : `CV_${suffix}.pdf`;
+  }
+
+  async function autoAttachCvPdf(lang, cvOption, profile) {
     const fileInputs = [...document.querySelectorAll('input[type="file"]')];
     if (!fileInputs.length) return { attached: false, reason: 'No file input found' };
 
@@ -270,17 +280,18 @@
     if (!best) return { attached: false, reason: 'No suitable CV file input' };
 
     let fileBytes = null;
-    let fileName = lang === 'fr' ? 'CV_Nabil_Baghoughi_FR.pdf' : 'CV_Nabil_Baghoughi_EN.pdf';
+    let fileName = cvUploadName(profile, lang);
 
     if (cvOption?.customBase64 && cvOption?.mode === 'custom') {
       fileBytes = base64ToUint8Array(cvOption.customBase64);
-      fileName = cvOption.customName || 'CV_Nabil_Baghoughi.pdf';
+      fileName = cvOption.customName || cvUploadName(profile, lang);
     } else {
       const chosenLang = cvOption?.mode === 'fr' ? 'fr' : (cvOption?.mode === 'en' ? 'en' : lang);
-      fileName = chosenLang === 'fr' ? 'CV_Nabil_Baghoughi_FR.pdf' : 'CV_Nabil_Baghoughi_EN.pdf';
-      const assetUrl = chrome.runtime.getURL(`cvs/${fileName}`);
+      const assetName = chosenLang === 'fr' ? 'CV_FR.pdf' : 'CV_EN.pdf';
+      fileName = cvUploadName(profile, chosenLang);
+      const assetUrl = chrome.runtime.getURL(`cvs/${assetName}`);
       const resp = await fetch(assetUrl);
-      if (!resp.ok) throw new Error(`Failed to load bundled ${fileName}`);
+      if (!resp.ok) throw new Error(`Failed to load bundled cvs/${assetName}`);
       fileBytes = new Uint8Array(await resp.arrayBuffer());
     }
 
@@ -369,7 +380,7 @@
     let cvResult = { attached: false };
     if (cvOption?.enabled !== false) {
       try {
-        cvResult = await autoAttachCvPdf(lang, cvOption);
+        cvResult = await autoAttachCvPdf(lang, cvOption, profile);
         if (cvResult.attached) {
           filled.push({ label: 'CV PDF Uploaded', value: cvResult.fileName });
         }
@@ -418,7 +429,7 @@
     }
     if (msg.type === 'ATTACH_CV_ONLY') {
       const lang = detectPageLang(msg.lang);
-      autoAttachCvPdf(lang, msg.cvOption)
+      autoAttachCvPdf(lang, msg.cvOption, msg.profile)
         .then((res) => {
           if (res.attached) showToastBanner(`JobRadar: Attached ${res.fileName}`);
           sendResponse({ ok: true, ...res });
