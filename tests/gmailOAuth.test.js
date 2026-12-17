@@ -10,6 +10,7 @@ const {
   exchangeCodeAndSaveConnection,
   getValidGmailAccessToken,
   disconnectGmail,
+  textToSimplePdfBuffer,
   buildRawMimeMessage,
   sendOrDraftViaGmail
 } = require('../src/services/gmailOAuthService');
@@ -166,17 +167,43 @@ describe('Per-User Google Mail (Gmail OAuth2) Service & Routes', () => {
       (err) => err.code === 'DUPLICATE_RECIPIENT_24H' && err.status === 409
     );
 
-    // 5. Draft mode hits Gmail drafts endpoint cleanly
+    // 5. Draft mode attaches BOTH saved CV PDF + generated Cover Letter PDF
     const drafted = await sendOrDraftViaGmail({
       userId,
       to: 'recrutement@black-box.ma',
-      subject: 'Draft test',
-      body: 'Saving a draft should always be allowed even after sending.',
+      subject: 'Draft with CV + Lettre',
+      body: 'Bonjour, veuillez trouver ci-joint mon CV et ma lettre de motivation.',
       mode: 'draft',
+      attachSavedCv: true,
+      attachCoverLetterPdf: true,
+      coverLetterText: 'Madame, Monsieur,\n\nDéveloppeur Full-Stack formé à 1337, je vous propose ma candidature pour ce poste.',
+      coverLetterFilename: 'Lettre_Motivation_BlackBox.pdf',
+      company: 'Black Box',
+      jobTitle: 'Ingénieur Full-Stack',
       fetchFn: mockFetch
     });
     assert.equal(drafted.mode, 'draft');
     assert.equal(drafted.gmailMessageId, 'draft_001');
+    assert.equal(drafted.attachedCv, true);
+    assert.equal(drafted.attachedCoverLetter, true);
+    assert.deepEqual(drafted.attachedFiles, ['CV_Nabil_Test.pdf', 'Lettre_Motivation_BlackBox.pdf']);
+
+    // Verify pure-JS PDF generator produces a real %PDF-1.4 document with EOF
+    const clPdf = textToSimplePdfBuffer({
+      title: 'Ingénieur Full-Stack - Black Box',
+      subtitle: 'Nabil Test | nabil@example.com',
+      body: 'Bonjour,\n\nExpérience concrète en développement sécurisé (OAuth2, PostgreSQL, Docker).'
+    });
+    assert.equal(clPdf.subarray(0, 8).toString('latin1'), '%PDF-1.4');
+    assert.ok(clPdf.toString('latin1').includes('%%EOF'));
+
+    // Verify POST /api/gmail/save-cv stores a valid PDF
+    const saveCvRes = await request(app)
+      .post('/api/gmail/save-cv')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ pdfBase64: clPdf.toString('base64'), filename: 'CV_Updated_FR.pdf' });
+    assert.equal(saveCvRes.status, 200);
+    assert.equal(saveCvRes.body.savedCvFilename, 'CV_Updated_FR.pdf');
 
     // 6. Invalid non-PDF attachment rejected
     await assert.rejects(

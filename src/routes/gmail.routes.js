@@ -11,11 +11,17 @@ const {
   buildGoogleAuthUrl,
   exchangeCodeAndSaveConnection,
   disconnectGmail,
+  saveDefaultCvPdf,
   getGmailStatus,
   sendOrDraftViaGmail
 } = require('../services/gmailOAuthService');
 
 const router = express.Router();
+
+const saveCvSchema = z.object({
+  pdfBase64: z.string().min(20).max(5_000_000),
+  filename: z.string().max(180).optional()
+});
 
 const sendEmailSchema = z.object({
   to: z.string().trim().email('Please enter a valid recipient email address.'),
@@ -25,6 +31,10 @@ const sendEmailSchema = z.object({
   attachSavedCv: z.boolean().default(true),
   customAttachmentBase64: z.string().max(7_500_000).nullable().optional(),
   customAttachmentName: z.string().max(180).nullable().optional(),
+  saveAsDefaultCv: z.boolean().default(false),
+  attachCoverLetterPdf: z.boolean().default(false),
+  coverLetterText: z.string().max(20000).nullable().optional(),
+  coverLetterFilename: z.string().max(180).nullable().optional(),
   jobId: z.string().max(160).nullable().optional(),
   jobTitle: z.string().max(240).nullable().optional(),
   company: z.string().max(180).nullable().optional(),
@@ -166,7 +176,21 @@ router.delete('/disconnect', authRequired, async (req, res) => {
   }
 });
 
-// POST /api/gmail/send — Send an application email or save a Gmail draft with optional CV PDF attachment
+// POST /api/gmail/save-cv — Save or update the user's default PDF CV attachment
+router.post('/save-cv', authRequired, (req, res) => {
+  try {
+    const parsed = saveCvSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ success: false, error: 'Please select a valid PDF file (max 3 MB).' });
+    }
+    const saved = saveDefaultCvPdf(req.user.id, parsed.data);
+    res.json({ success: true, ...saved });
+  } catch (err) {
+    res.status(err.status || 500).json({ success: false, code: err.code || 'SAVE_CV_FAILED', error: err.message });
+  }
+});
+
+// POST /api/gmail/send — Send an application email or save a Gmail draft with CV PDF + optional Cover Letter PDF
 router.post('/send', authRequired, async (req, res) => {
   try {
     const parsed = sendEmailSchema.safeParse(req.body);
@@ -188,6 +212,10 @@ router.post('/send', authRequired, async (req, res) => {
       attachSavedCv: input.attachSavedCv,
       customAttachmentBase64: input.customAttachmentBase64 || null,
       customAttachmentName: input.customAttachmentName || null,
+      saveAsDefaultCv: input.saveAsDefaultCv,
+      attachCoverLetterPdf: input.attachCoverLetterPdf,
+      coverLetterText: input.coverLetterText || null,
+      coverLetterFilename: input.coverLetterFilename || null,
       jobId: input.jobId || null,
       jobTitle: input.jobTitle || null,
       company: input.company || null,

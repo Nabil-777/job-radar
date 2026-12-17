@@ -339,16 +339,210 @@ function sanitizeFilename(name, fallback = 'CV.pdf') {
 }
 
 /**
- * Build an RFC 2822 raw MIME message (UTF-8 safe, optional PDF attachment), returned as base64url for Gmail API.
+ * Convert Unicode text into Windows-1252 (WinAnsiEncoding) octal-escaped PDF string literal.
  */
-function buildRawMimeMessage({ from, to, subject, body, attachmentBuffer = null, attachmentName = 'CV.pdf' }) {
+function encodePdfWinAnsi(str) {
+  const normalized = String(str || '')
+    .replace(/[\u2018\u2019\u201A]/g, "'")
+    .replace(/[\u201C\u201D\u201E]/g, '"')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/\u2026/g, '...')
+    .replace(/\u2022/g, '-')
+    .replace(/\u00A0/g, ' ');
+
+  const cp1252Extras = {
+    0x20AC: 0x80,
+    0x0152: 0x8C,
+    0x0153: 0x9C,
+    0x0178: 0x9F
+  };
+
+  let out = '';
+  for (let i = 0; i < normalized.length; i++) {
+    const code = normalized.charCodeAt(i);
+    let byte = 0x3F; // '?'
+    if (code >= 0x20 && code <= 0x7E) {
+      byte = code;
+    } else if (code >= 0xA0 && code <= 0xFF) {
+      byte = code;
+    } else if (cp1252Extras[code]) {
+      byte = cp1252Extras[code];
+    } else if (code === 0x09) {
+      byte = 0x20;
+    } else {
+      continue;
+    }
+
+    if (byte === 0x28 || byte === 0x29 || byte === 0x5C) {
+      out += `\\${String.fromCharCode(byte)}`;
+    } else if (byte >= 0x20 && byte <= 0x7E) {
+      out += String.fromCharCode(byte);
+    } else {
+      out += `\\${byte.toString(8).padStart(3, '0')}`;
+    }
+  }
+  return out;
+}
+
+function wrapTextLines(text, maxChars = 84) {
+  const paragraphs = String(text || '').replace(/\r\n/g, '\n').split('\n');
+  const lines = [];
+  for (const para of paragraphs) {
+    const trimmed = para.trimEnd();
+    if (!trimmed) {
+      lines.push('');
+      continue;
+    }
+    const words = trimmed.split(/\s+/);
+    let current = '';
+    for (const word of words) {
+      if (!current) {
+        current = word;
+      } else if (current.length + 1 + word.length <= maxChars) {
+        current += ` ${word}`;
+      } else {
+        lines.push(current);
+        current = word;
+      }
+    }
+    if (current) lines.push(current);
+  }
+  return lines;
+}
+
+/**
+ * Generate a clean, valid A4 PDF 1.4 buffer (zero external deps, WinAnsi French-accent safe) for Cover Letters.
+ */
+function textToSimplePdfBuffer({ title = '', subtitle = '', body = '' }) {
+  const PAGE_W = 595;
+  const PAGE_H = 842;
+  const MARGIN_X = 54;
+  const TOP_Y = 782;
+  const BOTTOM_Y = 60;
+  const LINE_H = 15;
+
+  const contentLines = [];
+  if (title) {
+    contentLines.push({ text: title, font: 'F2', size: 13.5, gapAfter: 4 });
+  }
+  if (subtitle) {
+    contentLines.push({ text: subtitle, font: 'F1', size: 9.5, gapAfter: 12, muted: true });
+  }
+  for (const line of wrapTextLines(body, 84)) {
+    contentLines.push({ text: line, font: 'F1', size: 10.5, gapAfter: 0 });
+  }
+
+  // Paginate lines
+  const pages = [[]];
+  let y = TOP_Y;
+  for (const item of contentLines) {
+    const step = item.text === '' ? 10 : LINE_H + (item.gapAfter || 0);
+    if (y - step < BOTTOM_Y && pages[pages.length - 1].length > 0) {
+      pages.push([]);
+      y = TOP_Y;
+    }
+    pages[pages.length - 1].push({ ...item, y });
+    y -= step;
+  }
+
+  // Build PDF objects: 1=Catalog, 2=Pages, 3=Helvetica, 4=Helvetica-Bold, then pairs of (Page, Stream)
+  const objects = [];
+  const pageObjNums = [];
+  const firstPageObj = 5;
+
+  for (let i = 0; i < pages.length; i++) {
+    const pageNum = firstPageObj + i * 2;
+    const streamNum = pageNum + 1;
+    pageObjNums.push(pageNum);
+
+    const cmds = [];
+    for (const item of pages[i]) {
+      if (!item.text) continue;
+      const color = item.muted ? '0.35 0.39 0.45 rg' : '0.10 0.13 0.17 rg';
+      cmds.push(
+        `BT ${color} /${item.font} ${item.size} Tf 1 0 0 1 ${MARGIN_X} ${item.y} Tm (${encodePdfWinAnsi(item.text)}) Tj ET`
+      );
+    }
+    const streamStr = cmds.join('\n');
+    const streamBuf = Buffer.from(streamStr, 'latin1');
+
+    objects.push({
+      num: pageNum,
+      body: `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${streamNum} 0 R >>`
+    });
+    objects.push({
+      num: streamNum,
+      body: `<< /Length ${streamBuf.length} >>\nstream\n${streamStr}\nendstream`
+    });
+  }
+
+  const allObjects = [
+    { num: 1, body: '<< /Type /Catalog /Pages 2 0 R >>' },
+    { num: 2, body: `<< /Type /Pages /Kids [${pageObjNums.map((n) => `${n} 0 R`).join(' ')}] /Count ${pageObjNums.length} >>` },
+    { num: 3, body: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>' },
+    { num: 4, body: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>' },
+    ...objects
+  ];
+
+  const chunks = [Buffer.from('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n', 'binary')];
+  const offsets = [0];
+  let bytePos = chunks[0].length;
+
+  for (const obj of allObjects) {
+    offsets.push(bytePos);
+    const str = `${obj.num} 0 obj\n${obj.body}\nendobj\n`;
+    const buf = Buffer.from(str, 'latin1');
+    chunks.push(buf);
+    bytePos += buf.length;
+  }
+
+  const xrefPos = bytePos;
+  const xrefLines = [`xref\n0 ${allObjects.length + 1}\n0000000000 65535 f \n`];
+  for (let i = 1; i < offsets.length; i++) {
+    xrefLines.push(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`);
+  }
+  const trailer = `trailer\n<< /Size ${allObjects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`;
+  chunks.push(Buffer.from(xrefLines.join('') + trailer, 'latin1'));
+
+  return Buffer.concat(chunks);
+}
+
+/**
+ * Build an RFC 2822 raw MIME message (UTF-8 safe, optional single or multiple PDF attachments), returned as base64url for Gmail API.
+ */
+function buildRawMimeMessage({
+  from,
+  to,
+  subject,
+  body,
+  attachmentBuffer = null,
+  attachmentName = 'CV.pdf',
+  attachments = null
+}) {
   const safeFrom = sanitizeHeaderValue(from);
   const safeTo = sanitizeHeaderValue(to);
   const encodedSubject = encodeRfc2047(subject);
   const dateHeader = new Date().toUTCString();
   const bodyB64 = wrapBase64(Buffer.from(String(body || ''), 'utf8').toString('base64'));
 
-  if (!attachmentBuffer || attachmentBuffer.length === 0) {
+  const resolvedAttachments = [];
+  if (Array.isArray(attachments)) {
+    for (const att of attachments) {
+      if (att && Buffer.isBuffer(att.buffer) && att.buffer.length > 0) {
+        resolvedAttachments.push({
+          buffer: att.buffer,
+          filename: sanitizeFilename(att.filename, 'Attachment.pdf')
+        });
+      }
+    }
+  } else if (attachmentBuffer && attachmentBuffer.length > 0) {
+    resolvedAttachments.push({
+      buffer: attachmentBuffer,
+      filename: sanitizeFilename(attachmentName, 'CV.pdf')
+    });
+  }
+
+  if (resolvedAttachments.length === 0) {
     const plainMime = [
       `From: ${safeFrom}`,
       `To: ${safeTo}`,
@@ -364,10 +558,7 @@ function buildRawMimeMessage({ from, to, subject, body, attachmentBuffer = null,
   }
 
   const boundary = `jr_boundary_${crypto.randomBytes(12).toString('hex')}`;
-  const safeName = sanitizeFilename(attachmentName, 'CV.pdf');
-  const pdfB64 = wrapBase64(attachmentBuffer.toString('base64'));
-
-  const multipartMime = [
+  const parts = [
     `From: ${safeFrom}`,
     `To: ${safeTo}`,
     `Subject: ${encodedSubject}`,
@@ -379,19 +570,24 @@ function buildRawMimeMessage({ from, to, subject, body, attachmentBuffer = null,
     'Content-Type: text/plain; charset="UTF-8"',
     'Content-Transfer-Encoding: base64',
     '',
-    bodyB64,
-    '',
-    `--${boundary}`,
-    `Content-Type: application/pdf; name="${safeName}"`,
-    'Content-Transfer-Encoding: base64',
-    `Content-Disposition: attachment; filename="${safeName}"`,
-    '',
-    pdfB64,
-    '',
-    `--${boundary}--`
-  ].join('\r\n');
+    bodyB64
+  ];
 
-  return base64UrlEncode(Buffer.from(multipartMime, 'utf8'));
+  for (const att of resolvedAttachments) {
+    const pdfB64 = wrapBase64(att.buffer.toString('base64'));
+    parts.push(
+      '',
+      `--${boundary}`,
+      `Content-Type: application/pdf; name="${att.filename}"`,
+      'Content-Transfer-Encoding: base64',
+      `Content-Disposition: attachment; filename="${att.filename}"`,
+      '',
+      pdfB64
+    );
+  }
+
+  parts.push('', `--${boundary}--`);
+  return base64UrlEncode(Buffer.from(parts.join('\r\n'), 'utf8'));
 }
 
 function getSentCountToday(userId) {
@@ -440,8 +636,39 @@ function getGmailStatus(userId) {
   };
 }
 
+function saveDefaultCvPdf(userId, { pdfBase64, filename = 'CV.pdf' }) {
+  const cleaned = String(pdfBase64 || '').replace(/^data:application\/pdf;base64,/i, '').trim();
+  const buf = Buffer.from(cleaned, 'base64');
+  const maxStored = 3 * 1024 * 1024;
+  if (buf.length > maxStored) {
+    const err = new Error('Default CV PDF must be under 3 MB.');
+    err.code = 'ATTACHMENT_TOO_LARGE';
+    err.status = 400;
+    throw err;
+  }
+  if (buf.length < 5 || buf.subarray(0, 5).toString('utf8') !== '%PDF-') {
+    const err = new Error('File must be a valid PDF.');
+    err.code = 'INVALID_PDF_ATTACHMENT';
+    err.status = 400;
+    throw err;
+  }
+  const safeName = sanitizeFilename(filename, 'CV.pdf');
+  const now = new Date().toISOString();
+  const existing = db.prepare('SELECT id FROM user_profile WHERE user_id = ? OR id = ?').get(userId, userId);
+  if (existing) {
+    db.prepare('UPDATE user_profile SET cv_pdf_base64 = ?, cv_pdf_filename = ?, updated_at = ? WHERE id = ?')
+      .run(cleaned, safeName, now, existing.id);
+  } else {
+    db.prepare(`
+      INSERT INTO user_profile (id, user_id, full_name, title, email, skills_json, cv_pdf_base64, cv_pdf_filename, updated_at)
+      VALUES (?, ?, 'Candidate Name', 'Software Engineer', '', '[]', ?, ?, ?)
+    `).run(userId, userId, cleaned, safeName, now);
+  }
+  return { savedCvFilename: safeName, sizeBytes: buf.length };
+}
+
 /**
- * Send an email (or create a Gmail Draft) on behalf of the authenticated user with optional PDF CV attachment.
+ * Send an email (or create a Gmail Draft) on behalf of the authenticated user with optional CV PDF and Cover Letter PDF attachments.
  */
 async function sendOrDraftViaGmail({
   userId,
@@ -452,6 +679,10 @@ async function sendOrDraftViaGmail({
   attachSavedCv = true,
   customAttachmentBase64 = null,
   customAttachmentName = null,
+  saveAsDefaultCv = false,
+  attachCoverLetterPdf = false,
+  coverLetterText = null,
+  coverLetterFilename = null,
   jobId = null,
   jobTitle = null,
   company = null,
@@ -486,9 +717,13 @@ async function sendOrDraftViaGmail({
     }
   }
 
-  // Resolve PDF attachment (custom upload takes precedence over saved profile CV)
-  let attachmentBuffer = null;
-  let attachmentName = null;
+  const profile = db
+    .prepare('SELECT id, full_name, email, phone, location, cv_pdf_base64, cv_pdf_filename FROM user_profile WHERE user_id = ? OR id = ?')
+    .get(userId, userId);
+
+  // Resolve PDF attachments (CV PDF + optional Cover Letter PDF)
+  const attachments = [];
+  let cvAttachmentName = null;
 
   if (customAttachmentBase64) {
     const cleaned = String(customAttachmentBase64).replace(/^data:application\/pdf;base64,/i, '').trim();
@@ -505,19 +740,42 @@ async function sendOrDraftViaGmail({
       err.status = 400;
       throw err;
     }
-    attachmentBuffer = buf;
-    attachmentName = sanitizeFilename(customAttachmentName, 'CV.pdf');
-  } else if (attachSavedCv) {
-    const profile = db
-      .prepare('SELECT full_name, cv_pdf_base64, cv_pdf_filename FROM user_profile WHERE user_id = ? OR id = ?')
-      .get(userId, userId);
-    if (profile?.cv_pdf_base64) {
-      const buf = Buffer.from(profile.cv_pdf_base64, 'base64');
-      if (buf.length >= 5 && buf.subarray(0, 5).toString('utf8') === '%PDF-' && buf.length <= MAX_PDF_BYTES) {
-        attachmentBuffer = buf;
-        attachmentName = deriveCvFilenameFromProfile(profile);
+    cvAttachmentName = sanitizeFilename(customAttachmentName, 'CV.pdf');
+    attachments.push({ buffer: buf, filename: cvAttachmentName });
+
+    // Auto-save picked CV PDF as default when requested or when user had no saved CV PDF yet
+    if ((saveAsDefaultCv || !profile?.cv_pdf_base64) && buf.length <= 3 * 1024 * 1024) {
+      try {
+        saveDefaultCvPdf(userId, { pdfBase64: cleaned, filename: cvAttachmentName });
+      } catch {
+        // Non-fatal
       }
     }
+  } else if (attachSavedCv && profile?.cv_pdf_base64) {
+    const buf = Buffer.from(profile.cv_pdf_base64, 'base64');
+    if (buf.length >= 5 && buf.subarray(0, 5).toString('utf8') === '%PDF-' && buf.length <= MAX_PDF_BYTES) {
+      cvAttachmentName = deriveCvFilenameFromProfile(profile);
+      attachments.push({ buffer: buf, filename: cvAttachmentName });
+    }
+  }
+
+  let coverLetterPdfName = null;
+  if (attachCoverLetterPdf && coverLetterText && String(coverLetterText).trim().length >= 20) {
+    const companySlug = String(company || 'Application')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^A-Za-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 40) || 'Application';
+    coverLetterPdfName = sanitizeFilename(coverLetterFilename || `Cover_Letter_${companySlug}.pdf`, 'Cover_Letter.pdf');
+    const candidateName = profile?.full_name && profile.full_name !== 'Candidate Name' ? profile.full_name : '';
+    const subtitleParts = [candidateName, profile?.email, profile?.phone, profile?.location].filter(Boolean);
+    const clPdfBuf = textToSimplePdfBuffer({
+      title: jobTitle ? `${jobTitle}${company ? ` - ${company}` : ''}` : sanitizeHeaderValue(subject),
+      subtitle: subtitleParts.join('  |  '),
+      body: String(coverLetterText).trim()
+    });
+    attachments.push({ buffer: clPdfBuf, filename: coverLetterPdfName });
   }
 
   const { accessToken, gmailEmail } = await getValidGmailAccessToken(userId, { fetchFn });
@@ -527,8 +785,7 @@ async function sendOrDraftViaGmail({
     to: normalizedTo,
     subject,
     body,
-    attachmentBuffer,
-    attachmentName: attachmentName || 'CV.pdf'
+    attachments
   });
 
   const endpoint = safeMode === 'draft' ? GMAIL_DRAFT_ENDPOINT : GMAIL_SEND_ENDPOINT;
@@ -555,6 +812,8 @@ async function sendOrDraftViaGmail({
   const messageId = gmailData.id || gmailData?.message?.id || null;
   const now = new Date().toISOString();
   const logId = `gm_${crypto.randomBytes(8).toString('hex')}`;
+  const attachedFiles = attachments.map((a) => a.filename);
+  const attachmentSummary = attachedFiles.length > 0 ? attachedFiles.join(', ') : null;
 
   db.prepare(`
     INSERT INTO gmail_sent_log (
@@ -570,7 +829,7 @@ async function sendOrDraftViaGmail({
     sanitizeHeaderValue(subject),
     safeMode,
     messageId,
-    attachmentName,
+    attachmentSummary,
     now
   );
 
@@ -581,8 +840,10 @@ async function sendOrDraftViaGmail({
     to: normalizedTo,
     subject: sanitizeHeaderValue(subject),
     gmailMessageId: messageId,
-    attachedCv: Boolean(attachmentBuffer),
-    attachmentName,
+    attachedCv: Boolean(cvAttachmentName),
+    attachedCoverLetter: Boolean(coverLetterPdfName),
+    attachmentName: attachmentSummary,
+    attachedFiles,
     sentAt: now
   };
 }
@@ -599,7 +860,9 @@ module.exports = {
   exchangeCodeAndSaveConnection,
   getValidGmailAccessToken,
   disconnectGmail,
+  textToSimplePdfBuffer,
   buildRawMimeMessage,
+  saveDefaultCvPdf,
   getGmailStatus,
   sendOrDraftViaGmail
 };

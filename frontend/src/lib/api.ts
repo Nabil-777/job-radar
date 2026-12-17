@@ -1544,6 +1544,10 @@ export interface GmailSendPayload {
 	attachSavedCv?: boolean;
 	customAttachmentBase64?: string | null;
 	customAttachmentName?: string | null;
+	saveAsDefaultCv?: boolean;
+	attachCoverLetterPdf?: boolean;
+	coverLetterText?: string | null;
+	coverLetterFilename?: string | null;
 	jobId?: string | null;
 	jobTitle?: string | null;
 	company?: string | null;
@@ -1563,9 +1567,22 @@ export interface GmailSendResult {
 	subject: string;
 	gmailMessageId: string | null;
 	attachedCv: boolean;
+	attachedCoverLetter?: boolean;
 	attachmentName: string | null;
+	attachedFiles?: string[];
 	sentAt: string;
 	trackedApplication?: { id: string; action: 'created' | 'updated' } | null;
+}
+
+export async function saveDefaultGmailCv(pdfBase64: string, filename: string): Promise<{ savedCvFilename: string; sizeBytes: number }> {
+	const res = await fetch('/api/gmail/save-cv', {
+		method: 'POST',
+		headers: getHeaders(true),
+		credentials: 'include',
+		body: JSON.stringify({ pdfBase64, filename })
+	});
+	if (!res.ok) await handleApiError(res, 'Failed to save default CV PDF');
+	return res.json();
 }
 
 export async function fetchGmailStatus(): Promise<GmailStatus> {

@@ -6,6 +6,7 @@
 		fetchGmailStatus,
 		getGmailAuthUrl,
 		sendApplicationViaGmail,
+		saveDefaultGmailCv,
 		ApiAuthError,
 		type PitchKitResponse,
 		type PitchTone,
@@ -97,14 +98,36 @@
 	let showGmailComposer = $state<boolean>(false);
 	let gmailTo = $state<string>('');
 	let gmailSubject = $state<string>('');
+	let gmailSubjectEdited = $state<boolean>(false);
 	let gmailAttachSavedCv = $state<boolean>(true);
+	let gmailAttachCoverLetterPdf = $state<boolean>(true);
 	let gmailAutoTrack = $state<boolean>(true);
 	let gmailCustomPdfBase64 = $state<string | null>(null);
 	let gmailCustomPdfName = $state<string | null>(null);
+	let isSavingDefaultCv = $state<boolean>(false);
 	let isSendingGmail = $state<boolean>(false);
 	let isConnectingGmail = $state<boolean>(false);
 	let duplicateWarningEmail = $state<string>('');
 	let lastSentNotice = $state<string>('');
+	let gmailComposerEl = $state<HTMLDivElement | null>(null);
+
+	const coverLetterAttachmentName = $derived.by(() => {
+		const rawCompany = (research?.company?.name && !research.company.isConfidential ? research.company.name : job?.company) || 'Application';
+		const slug = rawCompany
+			.normalize('NFD')
+			.replace(/[\u0300-\u036f]/g, '')
+			.replace(/[^A-Za-z0-9]+/g, '_')
+			.replace(/^_+|_+$/g, '')
+			.slice(0, 36) || 'Application';
+		return pitchLang === 'fr' ? `Lettre_Motivation_${slug}.pdf` : `Cover_Letter_${slug}.pdf`;
+	});
+
+	const availableCoverLetterText = $derived.by(() => {
+		if (activePitchTab === 'cover-letter-fr' || activePitchTab === 'cover-letter-en') {
+			return (pitchContent || latestKit?.coverLetter || '').trim();
+		}
+		return (latestKit?.coverLetter || '').trim();
+	});
 
 	const effectiveMatchScore = $derived(
 		research?.matchAnalysis?.matchScore ?? job?.matchScore
@@ -177,7 +200,13 @@
 		if (!forceRefresh && researchCache.has(key)) {
 			const cached = researchCache.get(key)!;
 			research = cached;
-			selectedEmail = cached.emails?.bestEmail || '';
+			const detected =
+				cached.emails?.bestEmail ||
+				cached.emails?.verified?.[0]?.email ||
+				cached.emails?.suggestedPatterns?.[0]?.email ||
+				'';
+			selectedEmail = detected;
+			if (detected && !gmailTo) gmailTo = detected;
 			if (isAuthenticated && !userEditedPitch && !pitchSyncedWithResearch) {
 				loadPitch(activePitchTab, pitchLang, true, cached);
 			}
@@ -193,7 +222,13 @@
 			if (seq !== researchSeq) return;
 			researchCache.set(key, res);
 			research = res;
-			selectedEmail = res.emails?.bestEmail || '';
+			const detected =
+				res.emails?.bestEmail ||
+				res.emails?.verified?.[0]?.email ||
+				res.emails?.suggestedPatterns?.[0]?.email ||
+				'';
+			selectedEmail = detected;
+			if (detected && !gmailTo) gmailTo = detected;
 			// Automatically upgrade the Cold Email / Pitch with deep-scraped tech stack & company context
 			const hasRicherIntel = Boolean(
 				res.scrapedFullPage ||
@@ -244,6 +279,7 @@
 			pitchProvider = cached.provider || '';
 			userEditedPitch = false;
 			pitchSyncedWithResearch = Boolean(activeResearch);
+			if (!gmailSubjectEdited) gmailSubject = extractSubjectAndBody().subject;
 			return;
 		}
 
@@ -274,6 +310,7 @@
 			pitchProvider = kit.provider || '';
 			userEditedPitch = false;
 			pitchSyncedWithResearch = Boolean(activeResearch);
+			if (!gmailSubjectEdited) gmailSubject = extractSubjectAndBody().subject;
 		} catch (err) {
 			if (err instanceof ApiAuthError) {
 				onRequireAuth?.('Your session expired. Sign in again to generate AI outreach.');
@@ -311,6 +348,7 @@
 				showGmailComposer = false;
 				gmailTo = '';
 				gmailSubject = '';
+				gmailSubjectEdited = false;
 				gmailCustomPdfBase64 = null;
 				gmailCustomPdfName = null;
 				duplicateWarningEmail = '';
@@ -377,24 +415,43 @@
 		}, 2000);
 	}
 
-	function openGmailComposer() {
+	function openGmailComposer(forcedEmail?: string, forceOpen = false) {
 		if (!isAuthenticated) {
 			onRequireAuth?.('Sign in to connect Gmail and send applications directly.', 'login');
 			return;
 		}
-		const targetTo = (selectedEmail || gmailTo || '').trim();
-		gmailTo = targetTo;
+		if (forcedEmail) {
+			selectedEmail = forcedEmail;
+			gmailTo = forcedEmail;
+		} else {
+			const fallbackEmail =
+				selectedEmail ||
+				gmailTo ||
+				allCompanyEmails[0]?.email ||
+				'';
+			gmailTo = fallbackEmail.trim();
+		}
+		if (activePitchTab === 'linkedin') {
+			loadPitch('email', pitchLang);
+		}
 		const parsed = extractSubjectAndBody();
-		gmailSubject = parsed.subject;
+		if (!gmailSubjectEdited || !gmailSubject.trim()) {
+			gmailSubject = parsed.subject;
+		}
 		duplicateWarningEmail = '';
-		showGmailComposer = !showGmailComposer;
-		if (showGmailComposer && !gmailStatus) {
-			fetchGmailStatus()
-				.then((s) => {
-					gmailStatus = s;
-					gmailAttachSavedCv = s.hasSavedCv;
-				})
-				.catch(() => {});
+		showGmailComposer = forceOpen ? true : !showGmailComposer;
+		if (showGmailComposer) {
+			if (!gmailStatus) {
+				fetchGmailStatus()
+					.then((s) => {
+						gmailStatus = s;
+						gmailAttachSavedCv = s.hasSavedCv;
+					})
+					.catch(() => {});
+			}
+			setTimeout(() => {
+				gmailComposerEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+			}, 40);
 		}
 	}
 
@@ -441,12 +498,30 @@
 			return;
 		}
 		const reader = new FileReader();
-		reader.onload = () => {
+		reader.onload = async () => {
 			const res = String(reader.result || '');
 			const b64 = (res.includes(',') ? res.split(',')[1] : res) || null;
 			gmailCustomPdfBase64 = b64;
 			gmailCustomPdfName = b64 ? file.name : null;
-			if (b64) toast.success(`Attached ${file.name}`);
+			if (!b64) return;
+			gmailAttachSavedCv = true;
+			// Auto-save as user's default CV PDF if none saved yet (and under 3MB)
+			if (!gmailStatus?.hasSavedCv && file.size <= 3 * 1024 * 1024) {
+				isSavingDefaultCv = true;
+				try {
+					const saved = await saveDefaultGmailCv(b64, file.name);
+					if (gmailStatus) {
+						gmailStatus = { ...gmailStatus, hasSavedCv: true, savedCvFilename: saved.savedCvFilename };
+					}
+					toast.success(`Attached & saved ${saved.savedCvFilename} as your default CV!`);
+				} catch {
+					toast.success(`Attached ${file.name}`);
+				} finally {
+					isSavingDefaultCv = false;
+				}
+			} else {
+				toast.success(`Attached ${file.name}`);
+			}
 		};
 		reader.readAsDataURL(file);
 	}
@@ -479,6 +554,11 @@
 			return;
 		}
 
+		const willAttachCoverLetter =
+			gmailAttachCoverLetterPdf &&
+			activePitchTab === 'email' &&
+			availableCoverLetterText.length >= 20;
+
 		isSendingGmail = true;
 		duplicateWarningEmail = '';
 		try {
@@ -490,6 +570,10 @@
 				attachSavedCv: gmailAttachSavedCv,
 				customAttachmentBase64: gmailCustomPdfBase64,
 				customAttachmentName: gmailCustomPdfName,
+				saveAsDefaultCv: Boolean(gmailCustomPdfBase64 && !gmailStatus?.hasSavedCv),
+				attachCoverLetterPdf: willAttachCoverLetter,
+				coverLetterText: willAttachCoverLetter ? availableCoverLetterText : null,
+				coverLetterFilename: willAttachCoverLetter ? coverLetterAttachmentName : null,
 				jobId: job.id,
 				jobTitle: job.title,
 				company: research?.company?.name && !research.company.isConfidential ? research.company.name : job.company,
@@ -500,12 +584,16 @@
 				force
 			});
 
+			const filesLabel = result.attachedFiles?.length
+				? ` with ${result.attachedFiles.join(' + ')}`
+				: (result.attachmentName ? ` with ${result.attachmentName}` : ' (no attachment)');
+
 			if (mode === 'draft') {
-				lastSentNotice = `Saved to Gmail Drafts (${result.gmailEmail})${result.attachmentName ? ` with ${result.attachmentName}` : ''}`;
-				toast.success('Draft saved in your Gmail Drafts!');
+				lastSentNotice = `Saved to Gmail Drafts (${result.gmailEmail})${filesLabel}`;
+				toast.success(`Draft saved in Gmail${filesLabel}`);
 			} else {
-				lastSentNotice = `Sent from ${result.gmailEmail} to ${result.to}${result.attachmentName ? ` with ${result.attachmentName}` : ''}${result.trackedApplication ? ' · Logged as Applied' : ''}`;
-				toast.success(`Application sent to ${result.to}!`);
+				lastSentNotice = `Sent from ${result.gmailEmail} to ${result.to}${filesLabel}${result.trackedApplication ? ' · Logged as Applied' : ''}`;
+				toast.success(`Sent to ${result.to}${filesLabel}!`);
 				if (gmailStatus) {
 					gmailStatus = { ...gmailStatus, sentToday: gmailStatus.sentToday + 1 };
 				}
@@ -918,7 +1006,7 @@
 									<div class="flex items-center gap-2 min-w-0 flex-wrap">
 										<button
 											type="button"
-											onclick={() => (selectedEmail = item.email)}
+											onclick={() => { selectedEmail = item.email; gmailTo = item.email; }}
 											class="font-medium text-text-1 hover:text-brand-400 transition-colors cursor-pointer truncate"
 										>
 											{item.email}
@@ -953,15 +1041,15 @@
 											{/if}
 										</button>
 
-										<a
-											href={buildMailtoHref(item.email)}
-											onclick={() => { selectedEmail = item.email; }}
-											class="h-7 px-2.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-medium inline-flex items-center gap-1 transition-colors"
-											title="Opens your email client pre-filled with your humanized Cold Email"
+										<button
+											type="button"
+											onclick={() => openGmailComposer(item.email, true)}
+											class="h-7 px-2.5 rounded-full bg-primary text-on-primary text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+											title="Opens Direct Gmail Composer pre-filled with this recipient, CV PDF & Cover Letter"
 										>
 											<Send class="h-3 w-3" />
-											<span>Apply via Email</span>
-										</a>
+											<span>Apply via Gmail</span>
+										</button>
 									</div>
 								</div>
 							{/each}
@@ -1111,7 +1199,7 @@
 						<div class="flex items-center gap-1.5 flex-wrap">
 							<button
 								type="button"
-								onclick={openGmailComposer}
+								onclick={() => openGmailComposer()}
 								class="h-7 px-3 rounded-full bg-primary text-on-primary text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
 							>
 								<Send class="h-3 w-3" />
@@ -1133,7 +1221,10 @@
 
 				<!-- Direct Gmail OAuth2 Send & Draft Composer -->
 				{#if isAuthenticated && showGmailComposer && activePitchTab !== 'linkedin'}
-					<div class="rounded-[12px] border border-primary/30 bg-surface-container-high p-3 space-y-2.5 text-xs">
+					<div
+						bind:this={gmailComposerEl}
+						class="rounded-[12px] border border-primary/30 bg-surface-container-high p-3 space-y-2.5 text-xs"
+					>
 						<div class="flex items-center justify-between gap-2 flex-wrap">
 							<div class="flex items-center gap-1.5">
 								<Mail class="h-3.5 w-3.5 text-primary" />
@@ -1213,53 +1304,86 @@
 										id="drawer-gmail-subject"
 										type="text"
 										bind:value={gmailSubject}
+										oninput={() => { gmailSubjectEdited = true; }}
 										placeholder="Application - Role - Full Name"
 										class="w-full h-8 rounded-[8px] border border-border bg-surface-1 px-2.5 text-xs text-text-1 focus:border-primary focus:outline-none"
 									/>
 								</div>
 							</div>
 
-							<!-- CV Attachment & Tracker Options -->
-							<div class="flex items-center justify-between gap-2 flex-wrap pt-0.5">
-								<div class="flex items-center gap-3 flex-wrap">
+							<!-- Attachments (CV PDF + Cover Letter PDF) & Tracker Options -->
+							<div class="space-y-2 pt-0.5">
+								{#if !gmailStatus?.hasSavedCv && !gmailCustomPdfBase64}
+									<div class="rounded-[8px] border border-amber-500/35 bg-amber-500/10 px-2.5 py-2 flex items-center justify-between gap-2 flex-wrap">
+										<span class="text-[11px] text-amber-300">
+											No CV PDF saved yet — pick your PDF once and it will auto-attach to every future application.
+										</span>
+										<label class="h-7 px-3 rounded-full bg-primary text-on-primary text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0">
+											<Paperclip class="h-3 w-3" />
+											<span>{isSavingDefaultCv ? 'Saving...' : 'Attach & Save CV PDF'}</span>
+											<input type="file" accept="application/pdf,.pdf" onchange={handleCustomPdfChange} class="hidden" />
+										</label>
+									</div>
+								{/if}
+
+								<div class="flex items-center justify-between gap-2 flex-wrap">
+									<div class="flex items-center gap-3 flex-wrap">
+										<label class="inline-flex items-center gap-1.5 text-[11px] text-text-2 cursor-pointer">
+											<input
+												type="checkbox"
+												bind:checked={gmailAttachSavedCv}
+												disabled={!gmailStatus?.hasSavedCv && !gmailCustomPdfBase64}
+												class="accent-primary cursor-pointer"
+											/>
+											<span>
+												{#if gmailCustomPdfName}
+													CV: <strong class="text-on-surface">{gmailCustomPdfName}</strong>
+												{:else if gmailStatus?.hasSavedCv}
+													CV: <strong class="text-on-surface">{gmailStatus.savedCvFilename}</strong>
+												{:else}
+													CV: <span class="text-amber-300">Not attached</span>
+												{/if}
+											</span>
+										</label>
+
+										<label class="h-6 px-2 rounded-full border border-border bg-surface-1 hover:bg-surface-2 text-[11px] text-text-2 inline-flex items-center gap-1 cursor-pointer">
+											<Paperclip class="h-3 w-3" />
+											<span>{gmailCustomPdfName || gmailStatus?.hasSavedCv ? 'Switch PDF' : 'Pick PDF'}</span>
+											<input type="file" accept="application/pdf,.pdf" onchange={handleCustomPdfChange} class="hidden" />
+										</label>
+										{#if gmailCustomPdfName}
+											<button
+												type="button"
+												onclick={() => { gmailCustomPdfBase64 = null; gmailCustomPdfName = null; }}
+												class="text-[11px] text-rose-400 hover:underline cursor-pointer"
+											>
+												Reset
+											</button>
+										{/if}
+									</div>
+
+									<label class="inline-flex items-center gap-1.5 text-[11px] text-text-2 cursor-pointer">
+										<input type="checkbox" bind:checked={gmailAutoTrack} class="accent-primary cursor-pointer" />
+										<span>Log as Applied</span>
+									</label>
+								</div>
+
+								{#if activePitchTab === 'email' && availableCoverLetterText.length >= 20}
 									<label class="inline-flex items-center gap-1.5 text-[11px] text-text-2 cursor-pointer">
 										<input
 											type="checkbox"
-											bind:checked={gmailAttachSavedCv}
-											disabled={!gmailStatus?.hasSavedCv && !gmailCustomPdfBase64}
+											bind:checked={gmailAttachCoverLetterPdf}
 											class="accent-primary cursor-pointer"
 										/>
 										<span>
-											{#if gmailCustomPdfName}
-												Attached: <strong class="text-on-surface">{gmailCustomPdfName}</strong>
-											{:else if gmailStatus?.hasSavedCv}
-												Attach CV: <strong class="text-on-surface">{gmailStatus.savedCvFilename}</strong>
-											{:else}
-												No saved CV yet
-											{/if}
+											Also attach Cover Letter PDF: <strong class="text-on-surface">{coverLetterAttachmentName}</strong>
 										</span>
 									</label>
-
-									<label class="h-6 px-2 rounded-full border border-border bg-surface-1 hover:bg-surface-2 text-[11px] text-text-2 inline-flex items-center gap-1 cursor-pointer">
-										<Paperclip class="h-3 w-3" />
-										<span>{gmailCustomPdfName ? 'Change PDF' : 'Pick PDF'}</span>
-										<input type="file" accept="application/pdf,.pdf" onchange={handleCustomPdfChange} class="hidden" />
-									</label>
-									{#if gmailCustomPdfName}
-										<button
-											type="button"
-											onclick={() => { gmailCustomPdfBase64 = null; gmailCustomPdfName = null; }}
-											class="text-[11px] text-rose-400 hover:underline cursor-pointer"
-										>
-											Remove
-										</button>
-									{/if}
-								</div>
-
-								<label class="inline-flex items-center gap-1.5 text-[11px] text-text-2 cursor-pointer">
-									<input type="checkbox" bind:checked={gmailAutoTrack} class="accent-primary cursor-pointer" />
-									<span>Log as Applied</span>
-								</label>
+								{:else if activePitchTab === 'cover-letter-fr' || activePitchTab === 'cover-letter-en'}
+									<p class="text-[11px] text-text-3">
+										Email body will send the full Cover Letter shown below.
+									</p>
+								{/if}
 							</div>
 
 							{#if duplicateWarningEmail}

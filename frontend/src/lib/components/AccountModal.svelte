@@ -10,6 +10,7 @@
 		fetchGmailStatus,
 		getGmailAuthUrl,
 		disconnectGmailAccount,
+		saveDefaultGmailCv,
 		type AuthUser,
 		type ActiveSession,
 		type ApiKeyStatus,
@@ -56,6 +57,7 @@
 	let isLoadingGmail = $state<boolean>(false);
 	let isConnectingGmail = $state<boolean>(false);
 	let isDisconnectingGmail = $state<boolean>(false);
+	let isUploadingDefaultCv = $state<boolean>(false);
 	let activeSessionsCount = $state<number>(1);
 	let sessions = $state<ActiveSession[]>([]);
 	let isLoadingSessions = $state<boolean>(false);
@@ -141,6 +143,41 @@
 		} finally {
 			isDisconnectingGmail = false;
 		}
+	}
+
+	function handleUploadDefaultCv(e: Event) {
+		const input = e.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		if (!file) return;
+		if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+			toast.error('Please select a PDF file.');
+			input.value = '';
+			return;
+		}
+		if (file.size > 3 * 1024 * 1024) {
+			toast.error('Default CV PDF must be under 3 MB.');
+			input.value = '';
+			return;
+		}
+		isUploadingDefaultCv = true;
+		const reader = new FileReader();
+		reader.onload = async () => {
+			try {
+				const res = String(reader.result || '');
+				const b64 = (res.includes(',') ? res.split(',')[1] : res) || '';
+				const saved = await saveDefaultGmailCv(b64, file.name);
+				if (gmailStatus) {
+					gmailStatus = { ...gmailStatus, hasSavedCv: true, savedCvFilename: saved.savedCvFilename };
+				}
+				toast.success(`Saved default CV: ${saved.savedCvFilename}`);
+			} catch (err: any) {
+				toast.error(err?.message || 'Failed to save CV PDF');
+			} finally {
+				isUploadingDefaultCv = false;
+				input.value = '';
+			}
+		};
+		reader.readAsDataURL(file);
 	}
 
 	$effect(() => {
@@ -682,7 +719,7 @@
 				</div>
 
 				<!-- Saved CV PDF Readiness -->
-				<div class="rounded-[16px] bg-surface-container-low p-3.5 flex items-center justify-between gap-3">
+				<div class="rounded-[16px] bg-surface-container-low p-3.5 flex items-center justify-between gap-3 flex-wrap">
 					<div class="flex items-center gap-2.5 min-w-0">
 						<FileText class="h-4 w-4 text-primary shrink-0" />
 						<div class="min-w-0">
@@ -690,10 +727,14 @@
 							{#if gmailStatus?.hasSavedCv}
 								<p class="text-[11px] text-emerald-400 truncate">Ready: {gmailStatus.savedCvFilename}</p>
 							{:else}
-								<p class="text-[11px] text-text-3">Upload a PDF CV in "Upload CV" so it attaches automatically (or pick any PDF per email).</p>
+								<p class="text-[11px] text-amber-300">No CV PDF saved yet — upload once to auto-attach to every email.</p>
 							{/if}
 						</div>
 					</div>
+					<label class="h-8 px-3 rounded-full bg-secondary-container text-on-secondary-container text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+						<span>{isUploadingDefaultCv ? 'Saving...' : (gmailStatus?.hasSavedCv ? 'Replace PDF' : 'Upload CV PDF')}</span>
+						<input type="file" accept="application/pdf,.pdf" onchange={handleUploadDefaultCv} class="hidden" />
+					</label>
 				</div>
 			</div>
 		{:else}
