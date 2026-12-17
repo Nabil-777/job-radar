@@ -44,7 +44,6 @@
     "supertest": "^7.3.1"
   },
   "overrides": {
-    "zod": "$zod",
-    "css-what": "^8.1.0"
+    "zod": "$zod"
   }
 }
