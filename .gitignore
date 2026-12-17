@@ -20,3 +20,7 @@ frontend/.svelte-kit/
 uploads/
 coverage/
 .nyc_output/
+
+# Autofill extension: personal CVs & real profile data
+extension/cvs/
+extension/profile.default.js
