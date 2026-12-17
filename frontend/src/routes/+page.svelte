@@ -117,7 +117,7 @@
 	let isUploadModalOpen = $state<boolean>(false);
 	let isAuthModalOpen = $state<boolean>(false);
 	let isAccountModalOpen = $state<boolean>(false);
-	let accountModalTab = $state<'api-keys' | 'security'>('api-keys');
+	let accountModalTab = $state<'api-keys' | 'gmail' | 'security'>('api-keys');
 	let apiKeyStatus = $state<ApiKeyStatus | null>(null);
 	let authModalMode = $state<'login' | 'register'>('login');
 	let authModalReason = $state<string>('');
@@ -312,7 +312,7 @@
 		loadVibeCodersData(false);
 	}
 
-	function openAccountModal(tab: 'api-keys' | 'security' = 'api-keys') {
+	function openAccountModal(tab: 'api-keys' | 'gmail' | 'security' = 'api-keys') {
 		accountModalTab = tab;
 		isAccountModalOpen = true;
 	}
@@ -588,6 +588,23 @@
 
 	// Initial data fetch & Ctrl+K / Cmd+K global shortcut
 	onMount(() => {
+		const params = new URLSearchParams(window.location.search);
+		const gmailResult = params.get('gmail');
+		if (gmailResult === 'connected') {
+			toast.success('Google Mail connected! You can now send applications with your CV directly from JobRadar.');
+			params.delete('gmail');
+			params.delete('reason');
+			const nextQuery = params.toString();
+			window.history.replaceState({}, '', `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}`);
+		} else if (gmailResult === 'error') {
+			const reason = params.get('reason') || 'connection_cancelled';
+			toast.error(`Could not connect Google Mail (${reason.replace(/_/g, ' ')}).`);
+			params.delete('gmail');
+			params.delete('reason');
+			const nextQuery = params.toString();
+			window.history.replaceState({}, '', `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}`);
+		}
+
 		loadJobsData();
 		loadInitialUserData();
 		fetch('/api/health/scrapers')
@@ -1625,6 +1642,8 @@
 		onSave={handleSaveJob}
 		onOpenCvStudio={handleOpenCvStudio}
 		onRequireAuth={(reason, mode = 'login') => openAuthModal(mode, reason)}
+		onApplicationSent={() => loadInitialUserData()}
+		onOpenGmailSettings={() => openAccountModal('gmail')}
 	/>
 
 	<!-- Tailored CV Studio Modal -->

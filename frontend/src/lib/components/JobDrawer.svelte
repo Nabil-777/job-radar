@@ -3,11 +3,15 @@
 	import {
 		generatePitchKit,
 		researchJob,
+		fetchGmailStatus,
+		getGmailAuthUrl,
+		sendApplicationViaGmail,
 		ApiAuthError,
 		type PitchKitResponse,
 		type PitchTone,
 		type JobResearchResponse,
-		type CompanyEmailHit
+		type CompanyEmailHit,
+		type GmailStatus
 	} from '#lib/api.js';
 	import { toast } from 'svelte-sonner';
 	import {
@@ -31,7 +35,8 @@
 		Cpu,
 		Lightbulb,
 		ChevronDown,
-		ChevronUp
+		ChevronUp,
+		Paperclip
 	} from 'lucide-svelte';
 
 	interface Props {
@@ -44,6 +49,8 @@
 		/** Only show the match % once the user has a CV profile */
 		showMatchScore?: boolean;
 		onRequireAuth?: (reason: string, mode?: 'login' | 'register') => void;
+		onApplicationSent?: () => void;
+		onOpenGmailSettings?: () => void;
 	}
 
 	let {
@@ -54,7 +61,9 @@
 		isSaved = false,
 		isAuthenticated = false,
 		showMatchScore = false,
-		onRequireAuth
+		onRequireAuth,
+		onApplicationSent,
+		onOpenGmailSettings
 	}: Props = $props();
 
 	type PitchTab = 'email' | 'cover-letter-fr' | 'cover-letter-en' | 'linkedin';
@@ -82,6 +91,20 @@
 	let showFullDesc = $state<boolean>(false);
 	let researchCache = new Map<string, JobResearchResponse>();
 	let researchSeq = 0;
+
+	// Direct Gmail OAuth2 Send State
+	let gmailStatus = $state<GmailStatus | null>(null);
+	let showGmailComposer = $state<boolean>(false);
+	let gmailTo = $state<string>('');
+	let gmailSubject = $state<string>('');
+	let gmailAttachSavedCv = $state<boolean>(true);
+	let gmailAutoTrack = $state<boolean>(true);
+	let gmailCustomPdfBase64 = $state<string | null>(null);
+	let gmailCustomPdfName = $state<string | null>(null);
+	let isSendingGmail = $state<boolean>(false);
+	let isConnectingGmail = $state<boolean>(false);
+	let duplicateWarningEmail = $state<string>('');
+	let lastSentNotice = $state<string>('');
 
 	const effectiveMatchScore = $derived(
 		research?.matchAnalysis?.matchScore ?? job?.matchScore
@@ -285,6 +308,13 @@
 				pitchSyncedWithResearch = false;
 				userEditedPitch = false;
 				customPitchNote = '';
+				showGmailComposer = false;
+				gmailTo = '';
+				gmailSubject = '';
+				gmailCustomPdfBase64 = null;
+				gmailCustomPdfName = null;
+				duplicateWarningEmail = '';
+				lastSentNotice = '';
 				runDeepResearch(job, false);
 			}
 		} else {
@@ -312,6 +342,12 @@
 				pitchLang = lang;
 				activePitchTab = 'email';
 				loadPitch('email', lang);
+				fetchGmailStatus()
+					.then((s) => {
+						gmailStatus = s;
+						gmailAttachSavedCv = s.hasSavedCv;
+					})
+					.catch(() => {});
 			}
 		}
 	});
@@ -339,6 +375,157 @@
 		setTimeout(() => {
 			if (copiedEmail === email) copiedEmail = '';
 		}, 2000);
+	}
+
+	function openGmailComposer() {
+		if (!isAuthenticated) {
+			onRequireAuth?.('Sign in to connect Gmail and send applications directly.', 'login');
+			return;
+		}
+		const targetTo = (selectedEmail || gmailTo || '').trim();
+		gmailTo = targetTo;
+		const parsed = extractSubjectAndBody();
+		gmailSubject = parsed.subject;
+		duplicateWarningEmail = '';
+		showGmailComposer = !showGmailComposer;
+		if (showGmailComposer && !gmailStatus) {
+			fetchGmailStatus()
+				.then((s) => {
+					gmailStatus = s;
+					gmailAttachSavedCv = s.hasSavedCv;
+				})
+				.catch(() => {});
+		}
+	}
+
+	function extractSubjectAndBody(): { subject: string; body: string } {
+		const rawEmailText = pitchContent || latestKit?.coldEmail || '';
+		let subject = pitchLang === 'fr'
+			? `Candidature - ${job?.title || 'Développeur Full-Stack'}`
+			: `Application - ${job?.title || 'Software Engineer'}`;
+		let body = rawEmailText.trim();
+		const subjMatch = rawEmailText.match(/^(?:Objet|Subject)\s*:\s*(.+)$/im);
+		if (subjMatch && subjMatch[1]) {
+			subject = subjMatch[1].trim();
+			body = rawEmailText.replace(/^(?:Objet|Subject)\s*:\s*.+\r?\n*/im, '').trim();
+		} else if (liveEmailSubject) {
+			subject = liveEmailSubject;
+		}
+		return { subject, body };
+	}
+
+	function buildGmailWebHref(toEmail: string): string {
+		const { subject, body } = extractSubjectAndBody();
+		const params = new URLSearchParams({
+			view: 'cm',
+			fs: '1',
+			to: toEmail,
+			su: gmailSubject.trim() || subject,
+			body
+		});
+		return `https://mail.google.com/mail/?${params.toString()}`;
+	}
+
+	function handleCustomPdfChange(e: Event) {
+		const input = e.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		if (!file) return;
+		if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+			toast.error('Please select a PDF file.');
+			input.value = '';
+			return;
+		}
+		if (file.size > 5 * 1024 * 1024) {
+			toast.error('PDF must be under 5 MB.');
+			input.value = '';
+			return;
+		}
+		const reader = new FileReader();
+		reader.onload = () => {
+			const res = String(reader.result || '');
+			const b64 = (res.includes(',') ? res.split(',')[1] : res) || null;
+			gmailCustomPdfBase64 = b64;
+			gmailCustomPdfName = b64 ? file.name : null;
+			if (b64) toast.success(`Attached ${file.name}`);
+		};
+		reader.readAsDataURL(file);
+	}
+
+	async function handleConnectGmailInline() {
+		isConnectingGmail = true;
+		try {
+			const { url } = await getGmailAuthUrl('/');
+			window.location.href = url;
+		} catch (err: any) {
+			toast.error(err?.message || 'Google Mail OAuth is not configured yet.');
+			isConnectingGmail = false;
+			if (onOpenGmailSettings) onOpenGmailSettings();
+		}
+	}
+
+	async function handleSendViaGmail(mode: 'send' | 'draft', force = false) {
+		if (!job) return;
+		const to = (gmailTo || selectedEmail || '').trim();
+		const parsed = extractSubjectAndBody();
+		const subject = (gmailSubject || parsed.subject).trim();
+		const body = parsed.body;
+
+		if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+			toast.error('Please enter a valid recipient email address.');
+			return;
+		}
+		if (!body || body.length < 10) {
+			toast.error('Generate or write your email body before sending.');
+			return;
+		}
+
+		isSendingGmail = true;
+		duplicateWarningEmail = '';
+		try {
+			const result = await sendApplicationViaGmail({
+				to,
+				subject,
+				body,
+				mode,
+				attachSavedCv: gmailAttachSavedCv,
+				customAttachmentBase64: gmailCustomPdfBase64,
+				customAttachmentName: gmailCustomPdfName,
+				jobId: job.id,
+				jobTitle: job.title,
+				company: research?.company?.name && !research.company.isConfidential ? research.company.name : job.company,
+				location: job.location,
+				jobUrl: job.url,
+				source: job.source,
+				autoTrack: gmailAutoTrack,
+				force
+			});
+
+			if (mode === 'draft') {
+				lastSentNotice = `Saved to Gmail Drafts (${result.gmailEmail})${result.attachmentName ? ` with ${result.attachmentName}` : ''}`;
+				toast.success('Draft saved in your Gmail Drafts!');
+			} else {
+				lastSentNotice = `Sent from ${result.gmailEmail} to ${result.to}${result.attachmentName ? ` with ${result.attachmentName}` : ''}${result.trackedApplication ? ' · Logged as Applied' : ''}`;
+				toast.success(`Application sent to ${result.to}!`);
+				if (gmailStatus) {
+					gmailStatus = { ...gmailStatus, sentToday: gmailStatus.sentToday + 1 };
+				}
+				if (result.trackedApplication) {
+					onApplicationSent?.();
+				}
+			}
+		} catch (err: any) {
+			if (err?.code === 'DUPLICATE_RECIPIENT_24H') {
+				duplicateWarningEmail = to;
+				toast.warning(err.message);
+			} else if (err?.code === 'GMAIL_NOT_CONNECTED' || err?.code === 'GMAIL_REAUTH_REQUIRED') {
+				toast.error(err.message || 'Please connect your Google Mail account.');
+				if (gmailStatus) gmailStatus = { ...gmailStatus, connected: false };
+			} else {
+				toast.error(err?.message || 'Failed to send via Gmail.');
+			}
+		} finally {
+			isSendingGmail = false;
+		}
 	}
 
 	function buildMailtoHref(toEmail: string): string {
@@ -920,16 +1107,215 @@
 						</button>
 					</div>
 
-					{#if isAuthenticated && activePitchTab === 'email' && selectedEmail && pitchContent}
-						<a
-							href={buildMailtoHref(selectedEmail)}
-							class="h-7 px-2.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-medium inline-flex items-center gap-1 transition-colors"
-						>
-							<Send class="h-3 w-3" />
-							<span>Send to {selectedEmail}</span>
-						</a>
+					{#if isAuthenticated && activePitchTab !== 'linkedin' && pitchContent}
+						<div class="flex items-center gap-1.5 flex-wrap">
+							<button
+								type="button"
+								onclick={openGmailComposer}
+								class="h-7 px-3 rounded-full bg-primary text-on-primary text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+							>
+								<Send class="h-3 w-3" />
+								<span>{showGmailComposer ? 'Hide Gmail Send' : 'Send via Gmail'}</span>
+							</button>
+							{#if selectedEmail}
+								<a
+									href={buildMailtoHref(selectedEmail)}
+									class="h-7 px-2.5 rounded-full border border-border bg-surface-2 hover:bg-surface-3 text-text-2 text-[11px] font-medium inline-flex items-center gap-1 transition-colors"
+									title="Open in default desktop mail app (without PDF attachment)"
+								>
+									<Mail class="h-3 w-3" />
+									<span>Mail App</span>
+								</a>
+							{/if}
+						</div>
 					{/if}
 				</div>
+
+				<!-- Direct Gmail OAuth2 Send & Draft Composer -->
+				{#if isAuthenticated && showGmailComposer && activePitchTab !== 'linkedin'}
+					<div class="rounded-[12px] border border-primary/30 bg-surface-container-high p-3 space-y-2.5 text-xs">
+						<div class="flex items-center justify-between gap-2 flex-wrap">
+							<div class="flex items-center gap-1.5">
+								<Mail class="h-3.5 w-3.5 text-primary" />
+								<span class="font-semibold text-on-surface">Direct Gmail Application</span>
+								{#if gmailStatus?.connected && gmailStatus.gmailEmail}
+									<span class="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] text-emerald-400">
+										{gmailStatus.gmailEmail}
+									</span>
+								{/if}
+							</div>
+							{#if gmailStatus?.connected}
+								<span class="text-[11px] text-text-3">
+									{gmailStatus.sentToday}/{gmailStatus.dailyLimit} today
+								</span>
+							{/if}
+						</div>
+
+						{#if gmailStatus && !gmailStatus.connected}
+							<div class="rounded-[10px] bg-surface-1 border border-border p-3 space-y-2">
+								{#if !gmailStatus.configured}
+									<p class="text-[11px] text-text-2 leading-relaxed">
+										Google Mail OAuth isn't configured on this server yet. Configure <code class="px-1 rounded bg-surface-2">GOOGLE_CLIENT_ID</code> &amp; <code class="px-1 rounded bg-surface-2">GOOGLE_CLIENT_SECRET</code> in Account &gt; Gmail, or open directly in Gmail Web below.
+									</p>
+								{:else}
+									<p class="text-[11px] text-text-2 leading-relaxed">
+										Connect your Google Mail once to send cover letters + attach your CV PDF in 1 click (or save directly to Gmail Drafts).
+									</p>
+								{/if}
+								<div class="flex items-center gap-2 flex-wrap">
+									{#if gmailStatus.configured}
+										<button
+											type="button"
+											onclick={handleConnectGmailInline}
+											disabled={isConnectingGmail}
+											class="h-8 px-3.5 rounded-full bg-primary text-on-primary text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+										>
+											<Mail class="h-3.5 w-3.5" />
+											<span>{isConnectingGmail ? 'Redirecting to Google...' : 'Connect Google Mail'}</span>
+										</button>
+									{:else if onOpenGmailSettings}
+										<button
+											type="button"
+											onclick={onOpenGmailSettings}
+											class="h-8 px-3 rounded-full border border-border bg-surface-2 text-text-1 text-xs font-medium cursor-pointer"
+										>
+											Open Gmail Setup
+										</button>
+									{/if}
+									{#if gmailTo || selectedEmail}
+										<a
+											href={buildGmailWebHref(gmailTo || selectedEmail)}
+											target="_blank"
+											rel="noopener noreferrer"
+											class="h-8 px-3 rounded-full border border-border bg-surface-2 hover:bg-surface-3 text-text-2 text-xs font-medium inline-flex items-center gap-1.5"
+										>
+											<ExternalLink class="h-3 w-3" />
+											<span>Open in Gmail Web</span>
+										</a>
+									{/if}
+								</div>
+							</div>
+						{:else}
+							<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+								<div>
+									<label for="drawer-gmail-to" class="text-[11px] text-text-3 block mb-1">To (Recruiter Email)</label>
+									<input
+										id="drawer-gmail-to"
+										type="email"
+										bind:value={gmailTo}
+										placeholder="recrutement@company.com"
+										class="w-full h-8 rounded-[8px] border border-border bg-surface-1 px-2.5 text-xs text-text-1 focus:border-primary focus:outline-none"
+									/>
+								</div>
+								<div>
+									<label for="drawer-gmail-subject" class="text-[11px] text-text-3 block mb-1">Subject</label>
+									<input
+										id="drawer-gmail-subject"
+										type="text"
+										bind:value={gmailSubject}
+										placeholder="Application - Role - Full Name"
+										class="w-full h-8 rounded-[8px] border border-border bg-surface-1 px-2.5 text-xs text-text-1 focus:border-primary focus:outline-none"
+									/>
+								</div>
+							</div>
+
+							<!-- CV Attachment & Tracker Options -->
+							<div class="flex items-center justify-between gap-2 flex-wrap pt-0.5">
+								<div class="flex items-center gap-3 flex-wrap">
+									<label class="inline-flex items-center gap-1.5 text-[11px] text-text-2 cursor-pointer">
+										<input
+											type="checkbox"
+											bind:checked={gmailAttachSavedCv}
+											disabled={!gmailStatus?.hasSavedCv && !gmailCustomPdfBase64}
+											class="accent-primary cursor-pointer"
+										/>
+										<span>
+											{#if gmailCustomPdfName}
+												Attached: <strong class="text-on-surface">{gmailCustomPdfName}</strong>
+											{:else if gmailStatus?.hasSavedCv}
+												Attach CV: <strong class="text-on-surface">{gmailStatus.savedCvFilename}</strong>
+											{:else}
+												No saved CV yet
+											{/if}
+										</span>
+									</label>
+
+									<label class="h-6 px-2 rounded-full border border-border bg-surface-1 hover:bg-surface-2 text-[11px] text-text-2 inline-flex items-center gap-1 cursor-pointer">
+										<Paperclip class="h-3 w-3" />
+										<span>{gmailCustomPdfName ? 'Change PDF' : 'Pick PDF'}</span>
+										<input type="file" accept="application/pdf,.pdf" onchange={handleCustomPdfChange} class="hidden" />
+									</label>
+									{#if gmailCustomPdfName}
+										<button
+											type="button"
+											onclick={() => { gmailCustomPdfBase64 = null; gmailCustomPdfName = null; }}
+											class="text-[11px] text-rose-400 hover:underline cursor-pointer"
+										>
+											Remove
+										</button>
+									{/if}
+								</div>
+
+								<label class="inline-flex items-center gap-1.5 text-[11px] text-text-2 cursor-pointer">
+									<input type="checkbox" bind:checked={gmailAutoTrack} class="accent-primary cursor-pointer" />
+									<span>Log as Applied</span>
+								</label>
+							</div>
+
+							{#if duplicateWarningEmail}
+								<div class="rounded-[8px] border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 flex items-center justify-between gap-2 flex-wrap">
+									<span class="text-[11px] text-amber-300">Already sent to {duplicateWarningEmail} in the last 24h.</span>
+									<button
+										type="button"
+										disabled={isSendingGmail}
+										onclick={() => handleSendViaGmail('send', true)}
+										class="h-6 px-2.5 rounded-full bg-amber-500 text-[#0B0B0C] text-[11px] font-semibold cursor-pointer"
+									>
+										Send anyway
+									</button>
+								</div>
+							{/if}
+
+							{#if lastSentNotice}
+								<div class="rounded-[8px] border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-emerald-300">
+									✓ {lastSentNotice}
+								</div>
+							{/if}
+
+							<div class="flex items-center gap-2 flex-wrap pt-1">
+								<button
+									type="button"
+									disabled={isSendingGmail}
+									onclick={() => handleSendViaGmail('send', false)}
+									class="h-8 px-4 rounded-full bg-primary text-on-primary text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+								>
+									<Send class="h-3.5 w-3.5" />
+									<span>{isSendingGmail ? 'Sending...' : 'Confirm & Send Now'}</span>
+								</button>
+								<button
+									type="button"
+									disabled={isSendingGmail}
+									onclick={() => handleSendViaGmail('draft', false)}
+									class="h-8 px-3.5 rounded-full bg-secondary-container text-on-secondary-container text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+								>
+									<FileText class="h-3.5 w-3.5" />
+									<span>Save Gmail Draft</span>
+								</button>
+								{#if gmailTo || selectedEmail}
+									<a
+										href={buildGmailWebHref(gmailTo || selectedEmail)}
+										target="_blank"
+										rel="noopener noreferrer"
+										class="h-8 px-3 rounded-full border border-border bg-surface-1 hover:bg-surface-2 text-text-2 text-[11px] font-medium inline-flex items-center gap-1"
+									>
+										<ExternalLink class="h-3 w-3" />
+										<span>Gmail Web</span>
+									</a>
+								{/if}
+							</div>
+						{/if}
+					</div>
+				{/if}
 
 				<!-- Pro Gap-Bridge & Custom Focus Bar -->
 				{#if isAuthenticated}

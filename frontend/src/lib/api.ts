@@ -1519,3 +1519,91 @@ export async function markApplyQueueItemApplied(id: string): Promise<{ applicati
 	if (!res.ok) await handleApiError(res, 'Failed to move it to the Tracker');
 	return res.json();
 }
+
+// ==========================================
+// Per-User Google Mail (Gmail OAuth2) Endpoints
+// ==========================================
+
+export interface GmailStatus {
+	configured: boolean;
+	connected: boolean;
+	gmailEmail: string | null;
+	connectedAt: string | null;
+	hasSavedCv: boolean;
+	savedCvFilename: string | null;
+	sentToday: number;
+	dailyLimit: number;
+	redirectUri?: string;
+}
+
+export interface GmailSendPayload {
+	to: string;
+	subject: string;
+	body: string;
+	mode?: 'send' | 'draft';
+	attachSavedCv?: boolean;
+	customAttachmentBase64?: string | null;
+	customAttachmentName?: string | null;
+	jobId?: string | null;
+	jobTitle?: string | null;
+	company?: string | null;
+	location?: string | null;
+	jobUrl?: string | null;
+	source?: string | null;
+	autoTrack?: boolean;
+	force?: boolean;
+}
+
+export interface GmailSendResult {
+	success: boolean;
+	id: string;
+	mode: 'send' | 'draft';
+	gmailEmail: string;
+	to: string;
+	subject: string;
+	gmailMessageId: string | null;
+	attachedCv: boolean;
+	attachmentName: string | null;
+	sentAt: string;
+	trackedApplication?: { id: string; action: 'created' | 'updated' } | null;
+}
+
+export async function fetchGmailStatus(): Promise<GmailStatus> {
+	const res = await fetch('/api/gmail/status', {
+		headers: getHeaders(false),
+		credentials: 'include'
+	});
+	if (!res.ok) await handleApiError(res, 'Failed to load Gmail connection status');
+	return res.json();
+}
+
+export async function getGmailAuthUrl(returnTo = '/'): Promise<{ url: string; redirectUri?: string }> {
+	const qs = new URLSearchParams({ returnTo });
+	const res = await fetch(`/api/gmail/auth-url?${qs.toString()}`, {
+		headers: getHeaders(false),
+		credentials: 'include'
+	});
+	if (!res.ok) await handleApiError(res, 'Failed to start Google Mail connection');
+	return res.json();
+}
+
+export async function disconnectGmailAccount(): Promise<{ disconnected: boolean }> {
+	const res = await fetch('/api/gmail/disconnect', {
+		method: 'DELETE',
+		headers: getHeaders(false),
+		credentials: 'include'
+	});
+	if (!res.ok) await handleApiError(res, 'Failed to disconnect Google Mail');
+	return res.json();
+}
+
+export async function sendApplicationViaGmail(payload: GmailSendPayload): Promise<GmailSendResult> {
+	const res = await fetch('/api/gmail/send', {
+		method: 'POST',
+		headers: getHeaders(true),
+		credentials: 'include',
+		body: JSON.stringify(payload)
+	});
+	if (!res.ok) await handleApiError(res, 'Failed to send via Gmail');
+	return res.json();
+}

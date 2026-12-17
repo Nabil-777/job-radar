@@ -11,6 +11,7 @@ const PERSISTED_PREFIXES = [
   '/api/providers',
   '/api/custom-providers',
   '/api/freelance',
+  '/api/gmail',
   '/api/apply-queue',
   '/api/jobs/refresh',
   '/api/jobs/search'

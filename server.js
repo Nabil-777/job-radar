@@ -37,6 +37,7 @@ const profileRoutes = require('./src/routes/profile.routes');
 const providersRoutes = require('./src/routes/providers.routes');
 const aiRoutes = require('./src/routes/ai.routes');
 const freelanceRoutes = require('./src/routes/freelance.routes');
+const gmailRoutes = require('./src/routes/gmail.routes');
 const adminRoutes = require('./src/routes/admin.routes');
 const applyQueueRoutes = require('./src/routes/applyQueue.routes');
 const cronRoutes = require('./src/routes/cron.routes');
@@ -138,9 +139,10 @@ app.use('/api/auth/change-password', authLimiter);
 app.use('/api/ai/', aiLimiter);
 app.use('/api/cover-letter/', aiLimiter);
 app.use('/api/apply-queue/run', aiLimiter);
+app.use('/api/gmail/send', aiLimiter);
 
-app.use(express.json({ limit: '5mb' }));
-app.use(express.urlencoded({ extended: true, limit: '5mb' }));
+app.use(express.json({ limit: '8mb' }));
+app.use(express.urlencoded({ extended: true, limit: '8mb' }));
 
 // Serverless Remote SQLite Persistence Sync (Supabase Storage or Vercel Blob)
 app.use('/api', remotePersistenceMiddleware);
@@ -170,6 +172,7 @@ app.use('/api/custom-providers', providersRoutes); // Backwards compatibility
 app.use('/api/ai', aiRoutes);
 app.use('/api/cover-letter', aiRoutes); // Backwards compatibility
 app.use('/api/freelance', freelanceRoutes);
+app.use('/api/gmail', gmailRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/apply-queue', applyQueueRoutes);
 app.use('/api/cron', cronRoutes);

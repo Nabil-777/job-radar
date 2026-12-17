@@ -7,9 +7,13 @@
 		getMyApiKeys,
 		saveMyApiKeys,
 		deleteMyApiKey,
+		fetchGmailStatus,
+		getGmailAuthUrl,
+		disconnectGmailAccount,
 		type AuthUser,
 		type ActiveSession,
-		type ApiKeyStatus
+		type ApiKeyStatus,
+		type GmailStatus
 	} from '#lib/api.js';
 	import { toast } from 'svelte-sonner';
 	import {
@@ -23,13 +27,16 @@
 		Key,
 		Trash2,
 		Sparkles,
-		AlertTriangle
+		AlertTriangle,
+		Mail,
+		FileText,
+		ExternalLink
 	} from 'lucide-svelte';
 
 	interface Props {
 		isOpen: boolean;
 		user: AuthUser | null;
-		initialTab?: 'api-keys' | 'security';
+		initialTab?: 'api-keys' | 'gmail' | 'security';
 		onClose: () => void;
 		onSignedOut: () => void;
 		onApiKeysUpdated?: (status: ApiKeyStatus) => void;
@@ -44,7 +51,11 @@
 		onApiKeysUpdated
 	}: Props = $props();
 
-	let activeTab = $state<'api-keys' | 'security'>('api-keys');
+	let activeTab = $state<'api-keys' | 'gmail' | 'security'>('api-keys');
+	let gmailStatus = $state<GmailStatus | null>(null);
+	let isLoadingGmail = $state<boolean>(false);
+	let isConnectingGmail = $state<boolean>(false);
+	let isDisconnectingGmail = $state<boolean>(false);
 	let activeSessionsCount = $state<number>(1);
 	let sessions = $state<ActiveSession[]>([]);
 	let isLoadingSessions = $state<boolean>(false);
@@ -73,14 +84,19 @@
 	async function loadAccountData() {
 		isLoadingSessions = true;
 		isLoadingKeys = true;
+		isLoadingGmail = true;
 		try {
-			const [details, keyStatus] = await Promise.all([
+			const [details, keyStatus, gmStatus] = await Promise.all([
 				getMeDetails(),
-				getMyApiKeys().catch(() => null)
+				getMyApiKeys().catch(() => null),
+				fetchGmailStatus().catch(() => null)
 			]);
 			if (details) {
 				activeSessionsCount = details.activeSessionsCount;
 				sessions = details.sessions;
+			}
+			if (gmStatus) {
+				gmailStatus = gmStatus;
 			}
 			const resolvedKeys = keyStatus || details?.apiKeyStatus || null;
 			if (resolvedKeys) {
@@ -97,6 +113,33 @@
 		} finally {
 			isLoadingSessions = false;
 			isLoadingKeys = false;
+			isLoadingGmail = false;
+		}
+	}
+
+	async function handleConnectGmail() {
+		isConnectingGmail = true;
+		try {
+			const { url } = await getGmailAuthUrl('/');
+			window.location.href = url;
+		} catch (err: any) {
+			toast.error(err?.message || 'Could not start Google Mail connection');
+			isConnectingGmail = false;
+		}
+	}
+
+	async function handleDisconnectGmail() {
+		isDisconnectingGmail = true;
+		try {
+			await disconnectGmailAccount();
+			gmailStatus = gmailStatus
+				? { ...gmailStatus, connected: false, gmailEmail: null, connectedAt: null }
+				: null;
+			toast.success('Google Mail disconnected and revoked');
+		} catch (err: any) {
+			toast.error(err?.message || 'Failed to disconnect Google Mail');
+		} finally {
+			isDisconnectingGmail = false;
 		}
 	}
 
@@ -308,7 +351,7 @@
 				</div>
 
 				<!-- Tab Switcher -->
-				<div class="grid grid-cols-2 gap-1.5 rounded-[16px] bg-surface-container p-1">
+				<div class="grid grid-cols-3 gap-1.5 rounded-[16px] bg-surface-container p-1">
 					<button
 						type="button"
 						onclick={() => (activeTab = 'api-keys')}
@@ -323,6 +366,21 @@
 					</button>
 					<button
 						type="button"
+						onclick={() => (activeTab = 'gmail')}
+						class={`h-8 rounded-full text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+							activeTab === 'gmail'
+								? 'bg-surface-1 text-text-1 border border-border shadow-sm'
+								: 'text-text-2 hover:text-text-1'
+						}`}
+					>
+						<Mail class="h-3.5 w-3.5 text-sky-400 shrink-0" />
+						<span>Gmail</span>
+						{#if gmailStatus?.connected}
+							<span class="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0"></span>
+						{/if}
+					</button>
+					<button
+						type="button"
 						onclick={() => (activeTab = 'security')}
 						class={`h-8 rounded-full text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
 							activeTab === 'security'
@@ -331,7 +389,7 @@
 						}`}
 					>
 						<Shield class="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-						<span>Security & Sessions</span>
+						<span>Security</span>
 					</button>
 				</div>
 			</div>
@@ -549,6 +607,95 @@
 					</button>
 				</form>
 			{/if}
+		{:else if activeTab === 'gmail'}
+			<div class="space-y-3 text-xs">
+				<div class="rounded-[16px] bg-surface-container-low p-4 space-y-3">
+					<div class="flex items-start justify-between gap-3">
+						<div class="flex items-center gap-2.5">
+							<div class="h-9 w-9 rounded-[12px] bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+								<Mail class="h-4 w-4" />
+							</div>
+							<div>
+								<h4 class="text-sm font-medium text-on-surface">Google Mail (Direct Send & Drafts)</h4>
+								<p class="text-[11px] text-text-3">
+									Send cover letters and attach your PDF CV directly from JobRadar using your own Gmail account.
+								</p>
+							</div>
+						</div>
+					</div>
+
+					{#if isLoadingGmail}
+						<p class="text-[11px] text-text-3 py-2">Checking Gmail connection...</p>
+					{:else if gmailStatus?.connected}
+						<div class="rounded-[12px] border border-emerald-500/30 bg-emerald-500/10 p-3 flex items-center justify-between gap-3 flex-wrap">
+							<div class="flex items-center gap-2 min-w-0">
+								<CheckCircle2 class="h-4 w-4 text-emerald-400 shrink-0" />
+								<div class="min-w-0">
+									<p class="text-xs font-semibold text-on-surface truncate">{gmailStatus.gmailEmail}</p>
+									<p class="text-[11px] text-text-3">
+										Sent last 24h: {gmailStatus.sentToday} / {gmailStatus.dailyLimit} · Tokens encrypted with AES-256-GCM
+									</p>
+								</div>
+							</div>
+							<button
+								type="button"
+								onclick={handleDisconnectGmail}
+								disabled={isDisconnectingGmail}
+								class="h-8 px-3 rounded-full border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+							>
+								<Trash2 class="h-3.5 w-3.5" />
+								<span>{isDisconnectingGmail ? 'Disconnecting...' : 'Disconnect'}</span>
+							</button>
+						</div>
+					{:else if gmailStatus && !gmailStatus.configured}
+						<div class="rounded-[12px] border border-amber-500/30 bg-amber-500/10 p-3 space-y-2">
+							<div class="flex items-center gap-2 text-amber-300 font-medium">
+								<AlertTriangle class="h-4 w-4 shrink-0" />
+								<span>Google OAuth credentials not set on server yet</span>
+							</div>
+							<p class="text-[11px] text-text-2 leading-relaxed">
+								Add <code class="px-1 py-0.5 rounded bg-surface-1 text-on-surface">GOOGLE_CLIENT_ID</code> and <code class="px-1 py-0.5 rounded bg-surface-1 text-on-surface">GOOGLE_CLIENT_SECRET</code> in Vercel Environment Variables, and authorize this Redirect URI in Google Cloud Console:
+							</p>
+							{#if gmailStatus.redirectUri}
+								<code class="block rounded-[8px] bg-surface-1 px-2.5 py-1.5 text-[11px] text-on-surface break-all select-all">
+									{gmailStatus.redirectUri}
+								</code>
+							{/if}
+						</div>
+					{:else}
+						<div class="space-y-2.5">
+							<p class="text-[11px] text-text-2 leading-relaxed">
+								JobRadar only requests permission to send or save drafts on your explicit click. We never read your inbox, and your OAuth refresh token is encrypted at rest with AES-256-GCM.
+							</p>
+							<button
+								type="button"
+								onclick={handleConnectGmail}
+								disabled={isConnectingGmail}
+								class="w-full h-9 rounded-full bg-primary text-on-primary font-semibold text-xs inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+							>
+								<Mail class="h-3.5 w-3.5" />
+								<span>{isConnectingGmail ? 'Redirecting to Google...' : 'Connect Google Mail'}</span>
+								<ExternalLink class="h-3.5 w-3.5" />
+							</button>
+						</div>
+					{/if}
+				</div>
+
+				<!-- Saved CV PDF Readiness -->
+				<div class="rounded-[16px] bg-surface-container-low p-3.5 flex items-center justify-between gap-3">
+					<div class="flex items-center gap-2.5 min-w-0">
+						<FileText class="h-4 w-4 text-primary shrink-0" />
+						<div class="min-w-0">
+							<p class="text-xs font-medium text-on-surface">Default CV PDF Attachment</p>
+							{#if gmailStatus?.hasSavedCv}
+								<p class="text-[11px] text-emerald-400 truncate">Ready: {gmailStatus.savedCvFilename}</p>
+							{:else}
+								<p class="text-[11px] text-text-3">Upload a PDF CV in "Upload CV" so it attaches automatically (or pick any PDF per email).</p>
+							{/if}
+						</div>
+					</div>
+				</div>
+			</div>
 		{:else}
 			<!-- Session Security Info -->
 			<div class="rounded-[16px] bg-surface-container p-4 space-y-3">

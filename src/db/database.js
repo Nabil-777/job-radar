@@ -312,6 +312,33 @@ function initSchema() {
     );
 
     CREATE INDEX IF NOT EXISTS idx_freelance_ingested_user ON freelance_ingested_leads(user_id);
+
+    CREATE TABLE IF NOT EXISTS user_gmail_connections (
+      user_id TEXT PRIMARY KEY,
+      gmail_email TEXT NOT NULL,
+      refresh_token_enc TEXT NOT NULL,
+      access_token_enc TEXT,
+      access_token_expires_at TEXT,
+      scopes TEXT,
+      connected_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS gmail_sent_log (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      job_id TEXT,
+      company TEXT,
+      job_title TEXT,
+      to_email TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      mode TEXT NOT NULL DEFAULT 'send',
+      gmail_message_id TEXT,
+      attachment_name TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_gmail_sent_log_user ON gmail_sent_log(user_id, created_at);
   `);
 
   // Safe migration of existing SQLite tables if role/user_id columns weren't there
@@ -337,6 +364,14 @@ function initSchema() {
 
   try {
     db.prepare("ALTER TABLE user_profile ADD COLUMN structured_cv_json TEXT").run();
+  } catch (e) {}
+
+  try {
+    db.prepare("ALTER TABLE user_profile ADD COLUMN cv_pdf_base64 TEXT").run();
+  } catch (e) {}
+
+  try {
+    db.prepare("ALTER TABLE user_profile ADD COLUMN cv_pdf_filename TEXT").run();
   } catch (e) {}
 
   // Safe migration of jobs table for date accuracy columns

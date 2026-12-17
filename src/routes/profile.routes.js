@@ -88,6 +88,8 @@ router.get('/', (req, res) => {
         educationSummary: row.education_summary || '',
         preferredLanguage: 'English',
         rawCvText: !!row.raw_cv_text,
+        hasSavedCvPdf: !!row.cv_pdf_base64,
+        savedCvFilename: row.cv_pdf_filename || null,
         structuredCv,
         updatedAt: row.updated_at
       }
@@ -293,11 +295,17 @@ router.post('/upload-cv', upload.single('cv'), async (req, res) => {
     const finalSkills = Array.from(allSkillsSet);
 
     const now = new Date().toISOString();
+    const MAX_STORED_CV_BYTES = 3 * 1024 * 1024; // 3 MB raw PDF cap for SQLite/Blob storage
+    const isValidPdfHeader = req.file.buffer.length >= 5 && req.file.buffer.subarray(0, 5).toString('utf8') === '%PDF-';
+    const cvPdfBase64 = isValidPdfHeader && req.file.buffer.length <= MAX_STORED_CV_BYTES
+      ? req.file.buffer.toString('base64')
+      : null;
+    const cvPdfFilename = cvPdfBase64 ? (req.file.originalname || 'CV.pdf') : null;
 
     db.prepare(`
       INSERT INTO user_profile (
-        id, user_id, full_name, title, email, phone, location, linkedin_url, github_url, portfolio_url, skills_json, raw_cv_text, structured_cv_json, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        id, user_id, full_name, title, email, phone, location, linkedin_url, github_url, portfolio_url, skills_json, raw_cv_text, structured_cv_json, cv_pdf_base64, cv_pdf_filename, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         full_name = CASE WHEN excluded.full_name != 'Candidate Name' THEN excluded.full_name ELSE full_name END,
         title = CASE WHEN excluded.title != 'Software Engineer' THEN excluded.title ELSE title END,
@@ -310,6 +318,8 @@ router.post('/upload-cv', upload.single('cv'), async (req, res) => {
         skills_json = excluded.skills_json,
         raw_cv_text = excluded.raw_cv_text,
         structured_cv_json = excluded.structured_cv_json,
+        cv_pdf_base64 = COALESCE(excluded.cv_pdf_base64, cv_pdf_base64),
+        cv_pdf_filename = COALESCE(excluded.cv_pdf_filename, cv_pdf_filename),
         updated_at = excluded.updated_at
     `).run(
       userId,
@@ -325,10 +335,13 @@ router.post('/upload-cv', upload.single('cv'), async (req, res) => {
       JSON.stringify(finalSkills),
       rawText,
       JSON.stringify(structuredCv),
+      cvPdfBase64,
+      cvPdfFilename,
       now
     );
 
     const updated = db.prepare('SELECT * FROM user_profile WHERE user_id = ? OR id = ?').get(userId, userId);
+    const safeUpdated = updated ? { ...updated, cv_pdf_base64: undefined, hasSavedCvPdf: Boolean(updated.cv_pdf_base64) } : null;
 
     res.json({
       success: true,
@@ -336,7 +349,9 @@ router.post('/upload-cv', upload.single('cv'), async (req, res) => {
       structuredCv,
       skills: finalSkills,
       detectedSkills: finalSkills,
-      profile: updated
+      hasSavedCvPdf: Boolean(updated?.cv_pdf_base64),
+      savedCvFilename: updated?.cv_pdf_filename || null,
+      profile: safeUpdated
     });
   } catch (err) {
     console.error('[CV Upload Error]:', err);
