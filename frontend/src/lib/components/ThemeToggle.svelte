@@ -35,7 +35,7 @@
 	}
 
 	function cycle() {
-		apply(ORDER[(ORDER.indexOf(mode) + 1) % ORDER.length]);
+		apply(ORDER[(ORDER.indexOf(mode) + 1) % ORDER.length] ?? 'system');
 	}
 </script>
 

@@ -260,29 +260,29 @@
 			role="dialog"
 			aria-modal="true"
 			aria-label="Account Settings"
-			class="pointer-events-auto w-full max-w-[540px] max-h-[90vh] flex flex-col overflow-hidden rounded-[10px] border border-border bg-surface-1 shadow-2xl animate-in zoom-in-95 duration-150"
+			class="pointer-events-auto w-full max-w-[540px] max-h-[90vh] flex flex-col overflow-hidden rounded-[16px] bg-surface-container shadow-2xl animate-in zoom-in-95 duration-150"
 		>
 			<!-- Fixed Header & Tabs -->
 			<div class="p-4 sm:p-5 pb-3 border-b border-border space-y-3 shrink-0">
 				<div class="flex items-start justify-between gap-3">
 					<div class="flex items-center gap-3 min-w-0">
-						<div class="h-10 w-10 rounded-[8px] bg-brand-500/15 border border-brand-500/30 flex items-center justify-center text-brand-400 font-mono font-bold text-sm uppercase shrink-0">
+						<div class="h-10 w-10 rounded-[16px] bg-brand-500/15 border border-brand-500/30 flex items-center justify-center text-brand-400 font-bold text-sm shrink-0">
 							{(user.fullName || user.email).slice(0, 2)}
 						</div>
 						<div class="min-w-0">
 							<div class="flex items-center gap-2">
-								<h3 class="text-sm font-semibold text-text-1 truncate">{user.fullName}</h3>
+								<h3 class="text-base font-medium text-on-surface truncate">{user.fullName}</h3>
 								{#if user.role === 'admin'}
-									<span class="rounded bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-amber-300 uppercase shrink-0">
+									<span class="rounded bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.5 text-[11px] font-semibold text-amber-300 shrink-0">
 										Admin
 									</span>
 								{:else}
-									<span class="rounded bg-surface-2 border border-border px-1.5 py-0.5 text-[10px] font-mono text-text-3 uppercase shrink-0">
+									<span class="rounded bg-surface-2 border border-border px-1.5 py-0.5 text-[11px] text-text-3 shrink-0">
 										User
 									</span>
 								{/if}
 							</div>
-							<p class="text-[11px] font-mono text-text-3 truncate">{user.email}</p>
+							<p class="text-[11px] text-text-3 truncate">{user.email}</p>
 						</div>
 					</div>
 					<div class="flex items-center gap-1.5 shrink-0">
@@ -290,7 +290,7 @@
 							type="button"
 							disabled={isSigningOut}
 							onclick={handleSignOutCurrent}
-							class="h-8 px-2.5 rounded-[6px] border border-border bg-surface-2 hover:bg-rose-500/12 hover:border-rose-500/30 text-text-2 hover:text-rose-300 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50"
+							class="h-8 px-2.5 rounded-full border border-border bg-surface-2 hover:bg-rose-500/12 hover:border-rose-500/30 text-text-2 hover:text-rose-300 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50"
 							title="Sign out of this device"
 						>
 							<LogOut class="h-3.5 w-3.5" />
@@ -300,7 +300,7 @@
 							type="button"
 							onclick={onClose}
 							aria-label="Close account modal"
-							class="h-8 w-8 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1 inline-flex items-center justify-center transition-colors cursor-pointer"
+							class="h-8 w-8 rounded-full border border-border bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1 inline-flex items-center justify-center transition-colors cursor-pointer"
 						>
 							<X class="h-4 w-4" />
 						</button>
@@ -308,11 +308,11 @@
 				</div>
 
 				<!-- Tab Switcher -->
-				<div class="grid grid-cols-2 gap-1.5 rounded-[8px] border border-border bg-surface-2/60 p-1">
+				<div class="grid grid-cols-2 gap-1.5 rounded-[16px] bg-surface-container p-1">
 					<button
 						type="button"
 						onclick={() => (activeTab = 'api-keys')}
-						class={`h-8 rounded-[6px] text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+						class={`h-8 rounded-full text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
 							activeTab === 'api-keys'
 								? 'bg-surface-1 text-text-1 border border-border shadow-sm'
 								: 'text-text-2 hover:text-text-1'
@@ -324,7 +324,7 @@
 					<button
 						type="button"
 						onclick={() => (activeTab = 'security')}
-						class={`h-8 rounded-[6px] text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+						class={`h-8 rounded-full text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
 							activeTab === 'security'
 								? 'bg-surface-1 text-text-1 border border-border shadow-sm'
 								: 'text-text-2 hover:text-text-1'
@@ -342,7 +342,7 @@
 		{#if activeTab === 'api-keys'}
 			<!-- BYOK / Admin Key Status Banner -->
 			{#if user.role === 'admin'}
-				<div class="rounded-[8px] border border-emerald-500/30 bg-emerald-500/10 p-3.5 space-y-1">
+				<div class="rounded-[16px] border border-emerald-500/30 bg-emerald-500/10 p-3.5 space-y-1">
 					<div class="flex items-center gap-2 text-xs font-semibold text-emerald-300">
 						<Sparkles class="h-3.5 w-3.5" />
 						<span>Admin Mode — Server API Keys Active</span>
@@ -356,7 +356,7 @@
 					</p>
 				</div>
 			{:else}
-				<div class={`rounded-[8px] border p-3.5 space-y-1 ${
+				<div class={`rounded-[16px] border p-3.5 space-y-1 ${
 					apiKeyStatus?.hasActiveAiProvider
 						? 'border-emerald-500/30 bg-emerald-500/10'
 						: 'border-amber-500/30 bg-amber-500/10'
@@ -379,16 +379,16 @@
 			{/if}
 
 			{#if isLoadingKeys}
-				<div class="text-[11px] font-mono text-text-3 py-4 text-center">Loading encrypted API vault...</div>
+				<div class="text-[11px] text-text-3 py-4 text-center">Loading encrypted API vault...</div>
 			{:else}
 				<form onsubmit={handleSaveKeys} class="space-y-3.5 text-xs">
 					<!-- Gemini -->
-					<div class="rounded-[8px] border border-border bg-surface-2/30 p-3.5 space-y-2">
+					<div class="rounded-[16px] bg-surface-container p-3.5 space-y-2">
 						<div class="flex items-center justify-between gap-2">
 							<span class="font-semibold text-text-1">Google Gemini API Key</span>
 							<div class="flex items-center gap-2">
 								{#if apiKeyStatus?.providers.gemini.configured}
-									<span class="rounded bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 text-[10px] font-mono text-emerald-300">
+									<span class="rounded bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 text-[11px] text-emerald-300">
 										Saved {apiKeyStatus.providers.gemini.masked}
 									</span>
 									<button
@@ -400,7 +400,7 @@
 										<Trash2 class="h-3.5 w-3.5" />
 									</button>
 								{:else}
-									<span class="text-[10px] font-mono text-text-3">Not set</span>
+									<span class="text-[11px] text-text-3">Not set</span>
 								{/if}
 							</div>
 						</div>
@@ -409,24 +409,24 @@
 								type="password"
 								bind:value={geminiApiKey}
 								placeholder={apiKeyStatus?.providers.gemini.configured ? 'Enter new key to replace...' : 'AIza...'}
-								class="sm:col-span-2 h-8 rounded-[6px] border border-border bg-surface-1 px-2.5 text-xs font-mono text-text-1 focus:border-brand-500 focus:outline-none"
+								class="sm:col-span-2 h-8 rounded-[12px] border border-border bg-surface-1 px-2.5 text-xs font-mono text-text-1 focus:border-brand-500 focus:outline-none"
 							/>
 							<input
 								type="text"
 								bind:value={geminiModel}
 								placeholder="Model (optional)"
-								class="h-8 rounded-[6px] border border-border bg-surface-1 px-2.5 text-xs font-mono text-text-1 focus:border-brand-500 focus:outline-none"
+								class="h-8 rounded-[12px] border border-border bg-surface-1 px-2.5 text-xs font-mono text-text-1 focus:border-brand-500 focus:outline-none"
 							/>
 						</div>
 					</div>
 
 					<!-- Groq -->
-					<div class="rounded-[8px] border border-border bg-surface-2/30 p-3.5 space-y-2">
+					<div class="rounded-[16px] bg-surface-container p-3.5 space-y-2">
 						<div class="flex items-center justify-between gap-2">
 							<span class="font-semibold text-text-1">Groq API Key</span>
 							<div class="flex items-center gap-2">
 								{#if apiKeyStatus?.providers.groq.configured}
-									<span class="rounded bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 text-[10px] font-mono text-emerald-300">
+									<span class="rounded bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 text-[11px] text-emerald-300">
 										Saved {apiKeyStatus.providers.groq.masked}
 									</span>
 									<button
@@ -438,7 +438,7 @@
 										<Trash2 class="h-3.5 w-3.5" />
 									</button>
 								{:else}
-									<span class="text-[10px] font-mono text-text-3">Not set</span>
+									<span class="text-[11px] text-text-3">Not set</span>
 								{/if}
 							</div>
 						</div>
@@ -447,24 +447,24 @@
 								type="password"
 								bind:value={groqApiKey}
 								placeholder={apiKeyStatus?.providers.groq.configured ? 'Enter new key to replace...' : 'gsk_...'}
-								class="sm:col-span-2 h-8 rounded-[6px] border border-border bg-surface-1 px-2.5 text-xs font-mono text-text-1 focus:border-brand-500 focus:outline-none"
+								class="sm:col-span-2 h-8 rounded-[12px] border border-border bg-surface-1 px-2.5 text-xs font-mono text-text-1 focus:border-brand-500 focus:outline-none"
 							/>
 							<input
 								type="text"
 								bind:value={groqModel}
 								placeholder="Model (optional)"
-								class="h-8 rounded-[6px] border border-border bg-surface-1 px-2.5 text-xs font-mono text-text-1 focus:border-brand-500 focus:outline-none"
+								class="h-8 rounded-[12px] border border-border bg-surface-1 px-2.5 text-xs font-mono text-text-1 focus:border-brand-500 focus:outline-none"
 							/>
 						</div>
 					</div>
 
 					<!-- OpenAI -->
-					<div class="rounded-[8px] border border-border bg-surface-2/30 p-3.5 space-y-2">
+					<div class="rounded-[16px] bg-surface-container p-3.5 space-y-2">
 						<div class="flex items-center justify-between gap-2">
 							<span class="font-semibold text-text-1">OpenAI API Key</span>
 							<div class="flex items-center gap-2">
 								{#if apiKeyStatus?.providers.openai.configured}
-									<span class="rounded bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 text-[10px] font-mono text-emerald-300">
+									<span class="rounded bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 text-[11px] text-emerald-300">
 										Saved {apiKeyStatus.providers.openai.masked}
 									</span>
 									<button
@@ -476,7 +476,7 @@
 										<Trash2 class="h-3.5 w-3.5" />
 									</button>
 								{:else}
-									<span class="text-[10px] font-mono text-text-3">Not set</span>
+									<span class="text-[11px] text-text-3">Not set</span>
 								{/if}
 							</div>
 						</div>
@@ -485,24 +485,24 @@
 								type="password"
 								bind:value={openaiApiKey}
 								placeholder={apiKeyStatus?.providers.openai.configured ? 'Enter new key to replace...' : 'sk-...'}
-								class="sm:col-span-2 h-8 rounded-[6px] border border-border bg-surface-1 px-2.5 text-xs font-mono text-text-1 focus:border-brand-500 focus:outline-none"
+								class="sm:col-span-2 h-8 rounded-[12px] border border-border bg-surface-1 px-2.5 text-xs font-mono text-text-1 focus:border-brand-500 focus:outline-none"
 							/>
 							<input
 								type="text"
 								bind:value={openaiModel}
 								placeholder="gpt-4o-mini"
-								class="h-8 rounded-[6px] border border-border bg-surface-1 px-2.5 text-xs font-mono text-text-1 focus:border-brand-500 focus:outline-none"
+								class="h-8 rounded-[12px] border border-border bg-surface-1 px-2.5 text-xs font-mono text-text-1 focus:border-brand-500 focus:outline-none"
 							/>
 						</div>
 					</div>
 
 					<!-- Custom OpenAI-Compatible -->
-					<div class="rounded-[8px] border border-border bg-surface-2/30 p-3.5 space-y-2">
+					<div class="rounded-[16px] bg-surface-container p-3.5 space-y-2">
 						<div class="flex items-center justify-between gap-2">
 							<span class="font-semibold text-text-1">Custom OpenAI-Compatible Endpoint</span>
 							<div class="flex items-center gap-2">
 								{#if apiKeyStatus?.providers.custom.configured}
-									<span class="rounded bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 text-[10px] font-mono text-emerald-300">
+									<span class="rounded bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 text-[11px] text-emerald-300">
 										Saved {apiKeyStatus.providers.custom.masked}
 									</span>
 									<button
@@ -514,7 +514,7 @@
 										<Trash2 class="h-3.5 w-3.5" />
 									</button>
 								{:else}
-									<span class="text-[10px] font-mono text-text-3">Optional</span>
+									<span class="text-[11px] text-text-3">Optional</span>
 								{/if}
 							</div>
 						</div>
@@ -522,20 +522,20 @@
 							type="url"
 							bind:value={customBaseUrl}
 							placeholder="https://openrouter.ai/api/v1"
-							class="w-full h-8 rounded-[6px] border border-border bg-surface-1 px-2.5 text-xs font-mono text-text-1 focus:border-brand-500 focus:outline-none"
+							class="w-full h-8 rounded-[12px] border border-border bg-surface-1 px-2.5 text-xs font-mono text-text-1 focus:border-brand-500 focus:outline-none"
 						/>
 						<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
 							<input
 								type="password"
 								bind:value={customApiKey}
 								placeholder={apiKeyStatus?.providers.custom.configured ? 'Enter new key to replace...' : 'API Key'}
-								class="sm:col-span-2 h-8 rounded-[6px] border border-border bg-surface-1 px-2.5 text-xs font-mono text-text-1 focus:border-brand-500 focus:outline-none"
+								class="sm:col-span-2 h-8 rounded-[12px] border border-border bg-surface-1 px-2.5 text-xs font-mono text-text-1 focus:border-brand-500 focus:outline-none"
 							/>
 							<input
 								type="text"
 								bind:value={customModel}
 								placeholder="Model ID"
-								class="h-8 rounded-[6px] border border-border bg-surface-1 px-2.5 text-xs font-mono text-text-1 focus:border-brand-500 focus:outline-none"
+								class="h-8 rounded-[12px] border border-border bg-surface-1 px-2.5 text-xs font-mono text-text-1 focus:border-brand-500 focus:outline-none"
 							/>
 						</div>
 					</div>
@@ -543,7 +543,7 @@
 					<button
 						type="submit"
 						disabled={isSavingKeys}
-						class="w-full h-9 rounded-[6px] bg-brand-500 hover:bg-brand-600 text-white font-medium text-xs transition-colors cursor-pointer disabled:opacity-50"
+						class="w-full h-9 rounded-full bg-brand-500 hover:bg-brand-600 text-white font-medium text-xs transition-colors cursor-pointer disabled:opacity-50"
 					>
 						{isSavingKeys ? 'Encrypting & Saving...' : 'Save My API Keys (AES-256 Encrypted)'}
 					</button>
@@ -551,32 +551,32 @@
 			{/if}
 		{:else}
 			<!-- Session Security Info -->
-			<div class="rounded-[8px] border border-border bg-surface-2/40 p-4 space-y-3">
+			<div class="rounded-[16px] bg-surface-container p-4 space-y-3">
 				<div class="flex items-center justify-between gap-2">
 					<div class="flex items-center gap-2">
 						<Shield class="h-4 w-4 text-emerald-400" />
-						<h4 class="text-xs font-semibold text-text-1 uppercase tracking-wider">Active Sessions</h4>
+						<h4 class="text-sm font-medium text-on-surface">Active Sessions</h4>
 					</div>
-					<span class="rounded bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[10px] font-mono text-emerald-400">
+					<span class="rounded bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[11px] text-emerald-400">
 						{activeSessionsCount} active · httpOnly Cookie
 					</span>
 				</div>
 
 				{#if isLoadingSessions}
-					<div class="text-[11px] font-mono text-text-3 py-2">Loading sessions...</div>
+					<div class="text-[11px] text-text-3 py-2">Loading sessions...</div>
 				{:else if sessions.length > 0}
 					<div class="space-y-1.5 max-h-36 overflow-y-auto pr-1">
 						{#each sessions as ses (ses.id)}
-							<div class="flex items-center justify-between rounded-[6px] border border-border/70 bg-surface-1 px-2.5 py-2 text-[11px]">
+							<div class="flex items-center justify-between rounded-[12px] border border-border/70 bg-surface-1 px-2.5 py-2 text-[11px]">
 								<div class="flex items-center gap-2 min-w-0">
 									<Monitor class="h-3.5 w-3.5 text-text-3 shrink-0" />
 									<div class="truncate">
 										<span class="text-text-1 font-medium">{shortAgent(ses.userAgent)}</span>
-										<span class="text-text-3 font-mono text-[10px] block">Started {formatSessionDate(ses.createdAt)}</span>
+										<span class="text-text-3 text-[11px] block">Started {formatSessionDate(ses.createdAt)}</span>
 									</div>
 								</div>
 								{#if ses.isCurrent}
-									<span class="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-mono text-emerald-400 shrink-0">
+									<span class="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[11px] text-emerald-400 shrink-0">
 										<CheckCircle2 class="h-2.5 w-2.5" />
 										<span>Current</span>
 									</span>
@@ -592,7 +592,7 @@
 					type="button"
 					onclick={handleLogoutAll}
 					disabled={isRevokingAll}
-					class="w-full h-8 rounded-[6px] border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-300 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+					class="w-full h-8 rounded-full border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-300 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
 				>
 					<LogOut class="h-3.5 w-3.5" />
 					<span>{isRevokingAll ? 'Revoking sessions...' : 'Sign Out From All Devices'}</span>
@@ -600,14 +600,14 @@
 			</div>
 
 			<!-- Change Password Form -->
-			<form onsubmit={handlePasswordUpdate} class="rounded-[8px] border border-border bg-surface-2/30 p-4 space-y-3 text-xs">
+			<form onsubmit={handlePasswordUpdate} class="rounded-[16px] bg-surface-container p-4 space-y-3 text-xs">
 				<div class="flex items-center gap-2">
 					<KeyRound class="h-4 w-4 text-brand-400" />
-					<h4 class="text-xs font-semibold text-text-1 uppercase tracking-wider">Change Password</h4>
+					<h4 class="text-sm font-medium text-on-surface">Change Password</h4>
 				</div>
 
 				<div class="space-y-1">
-					<label for="acct-current-password" class="font-mono text-[11px] text-text-3 block">Current Password</label>
+					<label for="acct-current-password" class="text-[11px] text-text-3 block">Current Password</label>
 					<div class="relative">
 						<Lock class="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-3" />
 						<input
@@ -617,14 +617,14 @@
 							required
 							autocomplete="current-password"
 							placeholder="Enter current password"
-							class="w-full h-8 rounded-[6px] border border-border bg-surface-1 pl-9 pr-3 text-xs text-text-1 focus:border-brand-500 focus:outline-none"
+							class="w-full h-8 rounded-[12px] border border-border bg-surface-1 pl-9 pr-3 text-xs text-text-1 focus:border-brand-500 focus:outline-none"
 						/>
 					</div>
 				</div>
 
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
 					<div class="space-y-1">
-						<label for="acct-new-password" class="font-mono text-[11px] text-text-3 block">New Password</label>
+						<label for="acct-new-password" class="text-[11px] text-text-3 block">New Password</label>
 						<input
 							id="acct-new-password"
 							type="password"
@@ -633,12 +633,12 @@
 							minlength="8"
 							autocomplete="new-password"
 							placeholder="Min. 8 chars"
-							class="w-full h-8 rounded-[6px] border border-border bg-surface-1 px-3 text-xs text-text-1 focus:border-brand-500 focus:outline-none"
+							class="w-full h-8 rounded-[12px] border border-border bg-surface-1 px-3 text-xs text-text-1 focus:border-brand-500 focus:outline-none"
 						/>
 					</div>
 
 					<div class="space-y-1">
-						<label for="acct-confirm-password" class="font-mono text-[11px] text-text-3 block">Confirm Password</label>
+						<label for="acct-confirm-password" class="text-[11px] text-text-3 block">Confirm Password</label>
 						<input
 							id="acct-confirm-password"
 							type="password"
@@ -647,7 +647,7 @@
 							minlength="8"
 							autocomplete="new-password"
 							placeholder="Repeat password"
-							class="w-full h-8 rounded-[6px] border border-border bg-surface-1 px-3 text-xs text-text-1 focus:border-brand-500 focus:outline-none"
+							class="w-full h-8 rounded-[12px] border border-border bg-surface-1 px-3 text-xs text-text-1 focus:border-brand-500 focus:outline-none"
 						/>
 					</div>
 				</div>
@@ -655,7 +655,7 @@
 				<button
 					type="submit"
 					disabled={isSavingPassword}
-					class="w-full h-9 rounded-[6px] bg-brand-500 hover:bg-brand-400 text-[#0B0B0C] font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50"
+					class="w-full h-9 rounded-full bg-brand-500 hover:bg-brand-400 text-[#0B0B0C] font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50"
 				>
 					{isSavingPassword ? 'Updating...' : 'Update Password & Revoke Other Devices'}
 				</button>

@@ -135,12 +135,12 @@
 
 <div class="space-y-5">
 	<!-- Top Banner -->
-	<div class="rounded-[10px] border border-amber-500/25 bg-gradient-to-r from-amber-500/10 via-surface-1 to-surface-1 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+	<div class="rounded-[16px] border border-amber-500/25 bg-gradient-to-r from-amber-500/10 via-surface-1 to-surface-1 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
 		<div class="space-y-1">
 			<div class="inline-flex items-center gap-2">
 				<ShieldCheck class="h-5 w-5 text-amber-400" />
 				<h2 class="text-base font-semibold text-text-1">Admin Command Center</h2>
-				<span class="rounded bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[10px] font-mono text-amber-300 uppercase">
+				<span class="rounded bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[11px] text-amber-300">
 					Owner RBAC
 				</span>
 			</div>
@@ -153,7 +153,7 @@
 			type="button"
 			onclick={loadAdminData}
 			disabled={isLoading}
-			class="h-8 px-3 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-1 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 disabled:opacity-50"
+			class="h-8 px-3 rounded-full border border-border bg-surface-2 hover:bg-surface-3 text-text-1 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 disabled:opacity-50"
 		>
 			<RefreshCw class={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
 			<span>Refresh</span>
@@ -163,46 +163,46 @@
 	<!-- KPI Cards -->
 	{#if overview}
 		<div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-			<div class="rounded-[8px] border border-border bg-surface-1 p-4 space-y-1">
-				<div class="flex items-center justify-between text-[11px] font-mono text-text-3 uppercase">
+			<div class="rounded-[16px] bg-surface-container p-4 space-y-1">
+				<div class="flex items-center justify-between text-[11px] text-text-3">
 					<span>Registered Users</span>
 					<Users class="h-3.5 w-3.5 text-brand-400" />
 				</div>
-				<div class="text-2xl font-bold font-mono text-text-1 num">{overview.stats.totalUsers}</div>
-				<div class="text-[11px] text-text-3 font-mono">
+				<div class="text-2xl font-bold text-text-1 num">{overview.stats.totalUsers}</div>
+				<div class="text-[11px] text-text-3">
 					{overview.stats.adminCount} admin · {overview.stats.regularUsersCount} standard
 				</div>
 			</div>
 
-			<div class="rounded-[8px] border border-border bg-surface-1 p-4 space-y-1">
-				<div class="flex items-center justify-between text-[11px] font-mono text-text-3 uppercase">
+			<div class="rounded-[16px] bg-surface-container p-4 space-y-1">
+				<div class="flex items-center justify-between text-[11px] text-text-3">
 					<span>BYOK Key Vault</span>
 					<Key class="h-3.5 w-3.5 text-amber-400" />
 				</div>
-				<div class="text-2xl font-bold font-mono text-text-1 num">{overview.stats.byokUsersCount}</div>
-				<div class="text-[11px] text-emerald-400 font-mono truncate">
+				<div class="text-2xl font-bold text-text-1 num">{overview.stats.byokUsersCount}</div>
+				<div class="text-[11px] text-emerald-400 truncate">
 					Server: {overview.serverAi.providers.length ? overview.serverAi.providers.join(', ') : 'none'}
 				</div>
 			</div>
 
-			<div class="rounded-[8px] border border-border bg-surface-1 p-4 space-y-1">
-				<div class="flex items-center justify-between text-[11px] font-mono text-text-3 uppercase">
+			<div class="rounded-[16px] bg-surface-container p-4 space-y-1">
+				<div class="flex items-center justify-between text-[11px] text-text-3">
 					<span>Tracked Apps</span>
 					<Database class="h-3.5 w-3.5 text-emerald-400" />
 				</div>
-				<div class="text-2xl font-bold font-mono text-text-1 num">{overview.stats.totalApplications}</div>
-				<div class="text-[11px] text-text-3 font-mono">
+				<div class="text-2xl font-bold text-text-1 num">{overview.stats.totalApplications}</div>
+				<div class="text-[11px] text-text-3">
 					{overview.stats.appliedCount} applied · {overview.stats.savedCount} saved
 				</div>
 			</div>
 
-			<div class="rounded-[8px] border border-border bg-surface-1 p-4 space-y-1">
-				<div class="flex items-center justify-between text-[11px] font-mono text-text-3 uppercase">
+			<div class="rounded-[16px] bg-surface-container p-4 space-y-1">
+				<div class="flex items-center justify-between text-[11px] text-text-3">
 					<span>Sessions & Jobs</span>
 					<Activity class="h-3.5 w-3.5 text-teal-400" />
 				</div>
-				<div class="text-2xl font-bold font-mono text-text-1 num">{overview.stats.activeSessions}</div>
-				<div class="text-[11px] text-text-3 font-mono">
+				<div class="text-2xl font-bold text-text-1 num">{overview.stats.activeSessions}</div>
+				<div class="text-[11px] text-text-3">
 					{overview.stats.totalJobs} jobs · up {formatUptime(overview.uptimeSeconds)}
 				</div>
 			</div>
@@ -210,22 +210,22 @@
 	{/if}
 
 	<!-- Server Key Isolation Proof Card -->
-	<div class="rounded-[8px] border border-emerald-500/25 bg-emerald-500/5 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+	<div class="rounded-[16px] border border-emerald-500/25 bg-emerald-500/5 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
 		<div class="flex items-center gap-2 text-emerald-300">
 			<Lock class="h-3.5 w-3.5 shrink-0" />
 			<span class="font-medium">API Key Isolation Active:</span>
 			<span class="text-text-2">Non-admin requests run inside isolated AsyncLocalStorage contexts and cannot read <code class="font-mono text-text-1">.env</code> AI keys.</span>
 		</div>
-		<span class="rounded bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-mono text-emerald-300">
+		<span class="rounded bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-mono text-emerald-300">
 			AES-256-GCM BYOK
 		</span>
 	</div>
 
 	<!-- User Management Table -->
-	<div class="rounded-[10px] border border-border bg-surface-1 overflow-hidden">
+	<div class="rounded-[16px] bg-surface-container overflow-hidden">
 		<div class="p-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 			<div>
-				<h3 class="text-sm font-semibold text-text-1">Users & Access Control</h3>
+				<h3 class="text-base font-medium text-on-surface">Users & Access Control</h3>
 				<p class="text-[11px] text-text-3">Manage user roles, active sessions, and inspect BYOK key status ({users.length} shown)</p>
 			</div>
 
@@ -237,11 +237,11 @@
 						bind:value={searchQuery}
 						oninput={refreshUsersOnly}
 						placeholder="Search email or name..."
-						class="h-8 w-52 rounded-[6px] border border-border bg-surface-2 pl-8 pr-2.5 text-xs text-text-1 focus:border-brand-500 focus:outline-none"
+						class="h-8 w-52 rounded-[12px] bg-surface-container-high pl-8 pr-2.5 text-xs text-text-1 focus:border-brand-500 focus:outline-none"
 					/>
 				</div>
 
-				<div class="inline-flex rounded-[6px] border border-border bg-surface-2 p-0.5 text-[11px]">
+				<div class="inline-flex rounded-[12px] bg-surface-container-high p-0.5 text-[11px]">
 					{#each [
 						{ id: 'all', label: 'All' },
 						{ id: 'admin', label: 'Admins' },
@@ -251,7 +251,7 @@
 						<button
 							type="button"
 							onclick={() => { roleFilter = f.id; refreshUsersOnly(); }}
-							class={`px-2 py-1 rounded-[4px] font-medium cursor-pointer transition-colors ${
+							class={`px-2 py-1 rounded-full font-medium cursor-pointer transition-colors ${
 								roleFilter === f.id ? 'bg-surface-1 text-text-1 shadow-sm' : 'text-text-3 hover:text-text-1'
 							}`}
 						>
@@ -265,7 +265,7 @@
 		<div class="overflow-x-auto">
 			<table class="w-full text-left border-collapse text-xs">
 				<thead>
-					<tr class="border-b border-border bg-surface-2/40 text-[10.5px] font-mono uppercase text-text-3">
+					<tr class="border-b border-border bg-surface-2/40 text-xs text-text-3">
 						<th class="py-2.5 px-4">User</th>
 						<th class="py-2.5 px-3">Role</th>
 						<th class="py-2.5 px-3">API Key Mode</th>
@@ -278,11 +278,11 @@
 				<tbody class="divide-y divide-border/60">
 					{#if isLoading && users.length === 0}
 						<tr>
-							<td colspan="7" class="py-8 text-center text-text-3 font-mono">Loading users...</td>
+							<td colspan="7" class="py-8 text-center text-text-3">Loading users...</td>
 						</tr>
 					{:else if users.length === 0}
 						<tr>
-							<td colspan="7" class="py-8 text-center text-text-3 font-mono">No matching users found.</td>
+							<td colspan="7" class="py-8 text-center text-text-3">No matching users found.</td>
 						</tr>
 					{:else}
 						{#each users as u (u.id)}
@@ -291,39 +291,39 @@
 									<div class="font-medium text-text-1 flex items-center gap-1.5">
 										<span>{u.fullName}</span>
 										{#if u.isSelf}
-											<span class="rounded bg-brand-500/15 px-1.5 py-0.5 text-[9.5px] font-mono text-brand-300">YOU</span>
+											<span class="rounded bg-brand-500/15 px-1.5 py-0.5 text-[11px] text-brand-300">YOU</span>
 										{/if}
 									</div>
-									<div class="text-[11px] font-mono text-text-3">{u.email}</div>
+									<div class="text-[11px] text-text-3">{u.email}</div>
 								</td>
 								<td class="py-2.5 px-3">
 									{#if u.role === 'admin'}
-										<span class="inline-flex items-center gap-1 rounded bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[10px] font-mono font-semibold text-amber-300 uppercase">
+										<span class="inline-flex items-center gap-1 rounded bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[11px] font-semibold text-amber-300">
 											<ShieldCheck class="h-3 w-3" />
 											<span>Admin</span>
 										</span>
 									{:else}
-										<span class="inline-flex items-center rounded bg-surface-2 border border-border px-2 py-0.5 text-[10px] font-mono text-text-2 uppercase">
+										<span class="inline-flex items-center rounded bg-surface-2 border border-border px-2 py-0.5 text-[11px] text-text-2">
 											User
 										</span>
 									{/if}
 								</td>
 								<td class="py-2.5 px-3">
 									{#if u.role === 'admin'}
-										<span class="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-400">
+										<span class="inline-flex items-center gap-1 text-[11px] text-emerald-400">
 											<CheckCircle2 class="h-3 w-3" />
 											<span>Server Keys{u.hasOwnApiKeys ? ` + ${u.ownProviders.join(',')}` : ''}</span>
 										</span>
 									{:else if u.hasOwnApiKeys}
-										<span class="inline-flex items-center gap-1 rounded bg-emerald-500/10 border border-emerald-500/25 px-1.5 py-0.5 text-[10.5px] font-mono text-emerald-300">
+										<span class="inline-flex items-center gap-1 rounded bg-emerald-500/10 border border-emerald-500/25 px-1.5 py-0.5 text-xs text-emerald-300">
 											<Key class="h-2.5 w-2.5" />
 											<span>BYOK: {u.ownProviders.join(', ')}</span>
 										</span>
 									{:else}
-										<span class="text-[11px] font-mono text-text-3">No key (isolated)</span>
+										<span class="text-[11px] text-text-3">No key (isolated)</span>
 									{/if}
 								</td>
-								<td class="py-2.5 px-3 font-mono text-[11px] text-text-2">
+								<td class="py-2.5 px-3 text-[11px] text-text-2">
 									<div class="flex items-center gap-2">
 										<span>{u.applicationsCount} apps</span>
 										{#if u.hasCv}
@@ -334,10 +334,10 @@
 										{/if}
 									</div>
 								</td>
-								<td class="py-2.5 px-3 font-mono text-[11px] text-text-2">
+								<td class="py-2.5 px-3 text-[11px] text-text-2">
 									{u.activeSessionsCount} active
 								</td>
-								<td class="py-2.5 px-3 font-mono text-[11px] text-text-3">
+								<td class="py-2.5 px-3 text-[11px] text-text-3">
 									{formatDate(u.createdAt)}
 								</td>
 								<td class="py-2.5 px-4 text-right">
@@ -347,7 +347,7 @@
 											disabled={u.isSelf || busyUserId === u.id}
 											onclick={() => handleToggleRole(u)}
 											title={u.isSelf ? 'Cannot modify own admin role' : u.role === 'admin' ? 'Demote to regular user' : 'Promote to admin'}
-											class="h-7 px-2 rounded-[5px] border border-border bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1 inline-flex items-center gap-1 text-[11px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+											class="h-7 px-2 rounded-full border border-border bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1 inline-flex items-center gap-1 text-[11px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
 										>
 											{#if u.role === 'admin'}
 												<UserMinus class="h-3 w-3 text-amber-400" />
@@ -363,7 +363,7 @@
 											disabled={busyUserId === u.id || u.activeSessionsCount === 0}
 											onclick={() => handleRevokeSessions(u)}
 											title="Revoke active sessions"
-											class="h-7 w-7 rounded-[5px] border border-border bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-amber-300 inline-flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+											class="h-7 w-7 rounded-full border border-border bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-amber-300 inline-flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
 										>
 											<LogOut class="h-3 w-3" />
 										</button>
@@ -373,7 +373,7 @@
 											disabled={u.isSelf || busyUserId === u.id}
 											onclick={() => handleDeleteUser(u)}
 											title={u.isSelf ? 'Cannot delete own account' : 'Delete user'}
-											class="h-7 w-7 rounded-[5px] border border-rose-500/25 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 inline-flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+											class="h-7 w-7 rounded-full border border-rose-500/25 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 inline-flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
 										>
 											<Trash2 class="h-3 w-3" />
 										</button>

@@ -654,19 +654,19 @@
 		role="dialog"
 		aria-modal="true"
 		aria-label={`Tailored CV Studio for ${job.title}`}
-		class="fixed inset-2 sm:inset-5 z-50 rounded-[10px] border border-border bg-surface-1 shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-150"
+		class="fixed inset-2 sm:inset-5 z-50 rounded-[16px] bg-surface-container shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-150"
 	>
 		<!-- Top Bar -->
 		<div class="px-3.5 sm:px-5 py-2.5 border-b border-border flex items-center justify-between gap-2.5 bg-surface-1 flex-wrap">
 			<div class="flex items-center gap-2.5 min-w-0 flex-1">
-				<div class="h-8 w-8 rounded-[6px] bg-brand-500/10 border border-brand-500/20 flex items-center justify-center text-brand-400 shrink-0">
+				<div class="h-8 w-8 rounded-[12px] bg-brand-500/10 border border-brand-500/20 flex items-center justify-center text-brand-400 shrink-0">
 					<FileText class="h-4 w-4" />
 				</div>
 				<div class="min-w-0">
-					<h3 class="text-xs sm:text-sm font-semibold text-text-1 truncate">
+					<h3 class="text-xs sm:text-base font-medium text-on-surface truncate">
 						Tailored CV Studio — <span class="text-brand-400">{job.title}</span>
 					</h3>
-					<p class="text-[11px] font-mono text-text-3 truncate">
+					<p class="text-[11px] text-text-3 truncate">
 						{job.company} • {job.location} • Click sheet to edit live
 					</p>
 				</div>
@@ -677,7 +677,7 @@
 				<button
 					type="button"
 					onclick={() => (mobileShowControls = !mobileShowControls)}
-					class={`md:hidden h-8 px-2.5 rounded-[6px] border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+					class={`md:hidden h-8 px-2.5 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
 						mobileShowControls
 							? 'border-brand-500/50 bg-brand-500/15 text-brand-300'
 							: 'border-border bg-surface-2 text-text-1'
@@ -688,12 +688,12 @@
 				</button>
 
 				<!-- Strict (Honest) vs Boost Fit Mode Switcher -->
-				<div class="inline-flex items-center rounded-[6px] border border-border bg-surface-2 p-0.5 text-[11px] font-mono">
+				<div class="inline-flex items-center rounded-[12px] bg-surface-container-high p-0.5 text-[11px]">
 					<button
 						type="button"
 						disabled={isGenerating}
 						onclick={() => toggleAutoFitMode(false)}
-						class={`px-2 py-1 rounded-[4px] whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50 ${!autoFitMode ? 'bg-surface-3 text-text-1 font-semibold' : 'text-text-2 hover:text-text-1'}`}
+						class={`px-2 py-1 rounded-full whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50 ${!autoFitMode ? 'bg-surface-3 text-text-1 font-semibold' : 'text-text-2 hover:text-text-1'}`}
 						title="Strict mode: keep only verified original CV facts and projects"
 					>
 						Strict
@@ -702,7 +702,7 @@
 						type="button"
 						disabled={isGenerating}
 						onclick={() => toggleAutoFitMode(true)}
-						class={`px-2 py-1 rounded-[4px] inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50 ${autoFitMode ? 'bg-emerald-600 text-white font-semibold shadow-sm' : 'text-text-2 hover:text-text-1'}`}
+						class={`px-2 py-1 rounded-full inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50 ${autoFitMode ? 'bg-emerald-600 text-white font-semibold shadow-sm' : 'text-text-2 hover:text-text-1'}`}
 						title="Boost Fit: suggests a targeted portfolio project & missing keywords"
 					>
 						<Zap class="h-3 w-3" />
@@ -710,12 +710,12 @@
 					</button>
 				</div>
 
-				<div class="hidden sm:inline-flex items-center rounded-[6px] border border-border bg-surface-2 p-0.5 text-[11px] font-mono">
+				<div class="hidden sm:inline-flex items-center rounded-[12px] bg-surface-container-high p-0.5 text-[11px]">
 					{#each [{ id: 'fit', label: 'Fit' }, { id: '85', label: '85%' }, { id: '100', label: '100%' }] as z}
 						<button
 							type="button"
 							onclick={() => (zoomMode = z.id as 'fit' | '85' | '100')}
-							class={`px-2 py-1 rounded-[4px] transition-colors ${zoomMode === z.id ? 'bg-brand-500 text-white' : 'text-text-2 hover:text-text-1'}`}
+							class={`px-2 py-1 rounded-full transition-colors ${zoomMode === z.id ? 'bg-brand-500 text-white' : 'text-text-2 hover:text-text-1'}`}
 						>
 							{z.label}
 						</button>
@@ -726,7 +726,7 @@
 					type="button"
 					disabled={isPolishing || isGenerating || !generatedHtml}
 					onclick={handlePolishSelection}
-					class="h-8 px-2.5 rounded-[6px] border border-brand-500/30 bg-brand-500/10 hover:bg-brand-500/20 disabled:opacity-50 text-brand-300 text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
+					class="h-8 px-2.5 rounded-full border border-brand-500/30 bg-brand-500/10 hover:bg-brand-500/20 disabled:opacity-50 text-brand-300 text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
 					title="Highlight any bullet/sentence on the sheet and click to polish with Claude"
 				>
 					<Wand2 class="h-3.5 w-3.5 {isPolishing ? 'animate-spin' : ''}" />
@@ -736,7 +736,7 @@
 				<button
 					type="button"
 					onclick={handlePrint}
-					class="h-8 px-3 rounded-[6px] bg-brand-500 hover:bg-brand-600 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors shadow-sm"
+					class="h-8 px-3 rounded-full bg-brand-500 hover:bg-brand-600 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors shadow-sm"
 					title="Export print-ready vector PDF"
 				>
 					<Printer class="h-3.5 w-3.5" />
@@ -746,7 +746,7 @@
 				<button
 					type="button"
 					onclick={downloadHtml}
-					class="h-8 px-2.5 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-1 text-xs font-mono inline-flex items-center gap-1 transition-colors"
+					class="h-8 px-2.5 rounded-full border border-border bg-surface-2 hover:bg-surface-3 text-text-1 text-xs inline-flex items-center gap-1 transition-colors"
 					title="Download standalone HTML file"
 				>
 					<FileCode class="h-3.5 w-3.5" />
@@ -756,7 +756,7 @@
 				<button
 					type="button"
 					onclick={exportJson}
-					class="h-8 px-2.5 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-1 text-xs font-mono inline-flex items-center gap-1 transition-colors"
+					class="h-8 px-2.5 rounded-full border border-border bg-surface-2 hover:bg-surface-3 text-text-1 text-xs inline-flex items-center gap-1 transition-colors"
 					title="Export JSON resume backup"
 				>
 					<Download class="h-3.5 w-3.5" />
@@ -766,7 +766,7 @@
 				<button
 					type="button"
 					onclick={copyMarkdown}
-					class="h-8 px-2.5 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-1 text-xs font-mono inline-flex items-center gap-1 transition-colors"
+					class="h-8 px-2.5 rounded-full border border-border bg-surface-2 hover:bg-surface-3 text-text-1 text-xs inline-flex items-center gap-1 transition-colors"
 					title="Copy Markdown"
 				>
 					<Copy class="h-3.5 w-3.5" />
@@ -777,7 +777,7 @@
 					type="button"
 					onclick={onClose}
 					aria-label="Close CV Studio"
-					class="h-8 w-8 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1 inline-flex items-center justify-center transition-colors ml-1 cursor-pointer"
+					class="h-8 w-8 rounded-full border border-border bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1 inline-flex items-center justify-center transition-colors ml-1 cursor-pointer"
 				>
 					<X class="h-4 w-4" />
 				</button>
@@ -793,7 +793,7 @@
 					<button
 						type="button"
 						onclick={() => (sidebarTab = 'tailor')}
-						class={`h-8 rounded-[6px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${sidebarTab === 'tailor' ? 'bg-brand-500 text-white shadow-sm' : 'text-text-2 hover:text-text-1 hover:bg-surface-2'}`}
+						class={`h-8 rounded-full font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${sidebarTab === 'tailor' ? 'bg-brand-500 text-white shadow-sm' : 'text-text-2 hover:text-text-1 hover:bg-surface-2'}`}
 					>
 						<Sparkles class="h-3.5 w-3.5" />
 						<span>AI Tailor</span>
@@ -801,7 +801,7 @@
 					<button
 						type="button"
 						onclick={() => (sidebarTab = 'design')}
-						class={`h-8 rounded-[6px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${sidebarTab === 'design' ? 'bg-brand-500 text-white shadow-sm' : 'text-text-2 hover:text-text-1 hover:bg-surface-2'}`}
+						class={`h-8 rounded-full font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${sidebarTab === 'design' ? 'bg-brand-500 text-white shadow-sm' : 'text-text-2 hover:text-text-1 hover:bg-surface-2'}`}
 					>
 						<Palette class="h-3.5 w-3.5" />
 						<span>Design & Layout</span>
@@ -812,7 +812,7 @@
 					{#if sidebarTab === 'tailor'}
 						<!-- Template Selector (6 templates) -->
 						<div class="space-y-1.5">
-							<label for="tpl-select" class="font-mono text-[11px] text-text-3 uppercase tracking-wider block">Template (6 ATS Designs)</label>
+							<label for="tpl-select" class="text-[11px] text-text-3 block">Template (6 ATS Designs)</label>
 							<select
 								id="tpl-select"
 								value={selectedTemplate}
@@ -820,7 +820,7 @@
 									selectedTemplate = (e.target as HTMLSelectElement).value as TemplateId;
 									loadTailoredResume(false);
 								}}
-								class="w-full h-8 rounded-[6px] border border-border bg-surface-1 px-2.5 text-xs text-text-1 focus:border-brand-500 focus:outline-none cursor-pointer"
+								class="w-full h-8 rounded-full border border-border bg-surface-1 px-2.5 text-xs text-text-1 focus:border-brand-500 focus:outline-none cursor-pointer"
 							>
 								<option value="jake">Jake ATS (Classic LaTeX Serif)</option>
 								<option value="morocco">Morocco PFE / ESN (Executive Navy)</option>
@@ -833,7 +833,7 @@
 
 						<!-- Language Selector -->
 						<div class="space-y-1.5">
-							<label for="lang-select" class="font-mono text-[11px] text-text-3 uppercase tracking-wider block">Language</label>
+							<label for="lang-select" class="text-[11px] text-text-3 block">Language</label>
 							<select
 								id="lang-select"
 								value={selectedLang}
@@ -842,7 +842,7 @@
 									customProjects = [];
 									loadTailoredResume(false);
 								}}
-								class="w-full h-8 rounded-[6px] border border-border bg-surface-1 px-2.5 text-xs text-text-1 focus:border-brand-500 focus:outline-none cursor-pointer"
+								class="w-full h-8 rounded-full border border-border bg-surface-1 px-2.5 text-xs text-text-1 focus:border-brand-500 focus:outline-none cursor-pointer"
 							>
 								<option value="fr">French (Morocco & ESN Standard)</option>
 								<option value="en">English (Global / Remote)</option>
@@ -850,15 +850,15 @@
 						</div>
 
 						<!-- Inline AI Polish Mode -->
-						<div class="rounded-[6px] border border-border bg-surface-1 p-3 space-y-2">
+						<div class="rounded-[12px] border border-border bg-surface-1 p-3 space-y-2">
 							<div class="flex items-center justify-between">
-								<span class="font-mono text-[10px] uppercase tracking-wider text-text-3 flex items-center gap-1">
+								<span class="text-[11px] text-text-3 flex items-center gap-1">
 									<Wand2 class="h-3 w-3 text-brand-400" />
 									Inline AI Polish
 								</span>
 								<select
 									bind:value={polishMode}
-									class="h-6 rounded border border-border bg-surface-2 px-1.5 text-[10px] text-text-1"
+									class="h-6 rounded border border-border bg-surface-2 px-1.5 text-[11px] text-text-1"
 								>
 									<option value="impact">Impact + Stack</option>
 									<option value="concise">1-Page Concise</option>
@@ -866,26 +866,26 @@
 									<option value="translate">Translate</option>
 								</select>
 							</div>
-							<p class="text-[10px] text-text-3 leading-snug">
+							<p class="text-[11px] text-text-3 leading-snug">
 								Highlight any sentence on the A4 sheet (or leave unselected for Summary) then click <strong class="text-text-2">Polish</strong> above.
 							</p>
 						</div>
 
 						<!-- Custom Focus Notes & Regenerate -->
 						<div class="space-y-2 pt-2 border-t border-border">
-							<label for="cv-custom-notes" class="font-mono text-[11px] text-text-3 uppercase tracking-wider block">AI Tailoring Focus</label>
+							<label for="cv-custom-notes" class="text-[11px] text-text-3 block">AI Tailoring Focus</label>
 							<textarea
 								id="cv-custom-notes"
 								bind:value={customNotes}
 								rows="2"
 								placeholder="e.g. Highlight ADS Next.js/NestJS & Keycloak, keep concise..."
-								class="w-full rounded-[6px] border border-border bg-surface-1 p-2 text-xs text-text-1 placeholder:text-text-3 focus:border-brand-500 focus:outline-none resize-none"
+								class="w-full rounded-[12px] border border-border bg-surface-1 p-2 text-xs text-text-1 placeholder:text-text-3 focus:border-brand-500 focus:outline-none resize-none"
 							></textarea>
 							<button
 								type="button"
 								disabled={isGenerating}
 								onclick={() => loadTailoredResume(true)}
-								class="w-full h-8 rounded-[6px] border border-brand-500/40 bg-brand-500/10 hover:bg-brand-500/20 disabled:opacity-50 text-brand-400 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors"
+								class="w-full h-8 rounded-full border border-brand-500/40 bg-brand-500/10 hover:bg-brand-500/20 disabled:opacity-50 text-brand-400 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors"
 							>
 								<RefreshCw class="h-3.5 w-3.5 {isGenerating ? 'animate-spin' : ''}" />
 								<span>Re-tailor with AI</span>
@@ -894,28 +894,28 @@
 
 						<!-- Engine, Job Fit & ATS Stack Score Card -->
 						{#if tailoringMeta || atsAnalysis}
-							<div class="rounded-[6px] border border-border bg-surface-1 p-3 space-y-2 text-[11px]">
+							<div class="rounded-[12px] border border-border bg-surface-1 p-3 space-y-2 text-[11px]">
 								<div class="flex items-center justify-between gap-2">
-									<span class="font-mono uppercase tracking-wider text-text-3">Engine</span>
+									<span class="text-text-3">Engine</span>
 									{#if tailoringMeta?.mode === 'llm'}
-										<span class="px-1.5 py-0.5 rounded bg-brand-500/15 text-brand-400 font-mono text-[10px]">
+										<span class="px-1.5 py-0.5 rounded bg-brand-500/15 text-brand-400 text-[11px]">
 											AI · {tailoringMeta.provider}
 										</span>
 									{:else}
-										<span class="px-1.5 py-0.5 rounded bg-surface-3 text-text-2 font-mono text-[10px]">
+										<span class="px-1.5 py-0.5 rounded bg-surface-3 text-text-2 text-[11px]">
 											Offline Rules
 										</span>
 									{/if}
 								</div>
 								{#if atsAnalysis}
 									<div class="flex items-center justify-between gap-2">
-										<span class="font-mono uppercase tracking-wider text-text-3">Overall Job Fit</span>
+										<span class="text-text-3">Overall Job Fit</span>
 										<span class="font-semibold text-emerald-400">{atsAnalysis.score}%</span>
 									</div>
 									{#if typeof atsAnalysis.keywordScore === 'number'}
 										<div class="space-y-1">
 											<div class="flex items-center justify-between gap-2">
-												<span class="font-mono uppercase tracking-wider text-text-3">ATS Stack Match</span>
+												<span class="text-text-3">ATS Stack Match</span>
 												<span class={`font-semibold ${atsAnalysis.keywordScore >= 95 ? 'text-emerald-400' : 'text-brand-400'}`}>
 													{atsAnalysis.keywordScore}%
 												</span>
@@ -931,7 +931,7 @@
 									{#if atsAnalysis.matchedKeywords?.length}
 										<div class="flex flex-wrap gap-1 pt-1">
 											{#each atsAnalysis.matchedKeywords.slice(0, 10) as kw}
-												<span class="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px]">✓ {kw}</span>
+												<span class="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[11px]">✓ {kw}</span>
 											{/each}
 										</div>
 									{/if}
@@ -939,7 +939,7 @@
 									<!-- Interactive ATS Keyword Booster (Inject into Skills + Project Descriptions) -->
 									<div class="pt-2.5 mt-2 border-t border-border space-y-2">
 										<div class="flex items-center justify-between gap-1.5">
-											<span class="font-mono text-[10px] uppercase tracking-wider text-brand-400 flex items-center gap-1 font-semibold">
+											<span class="text-[11px] text-brand-400 flex items-center gap-1 font-semibold">
 												<Zap class="h-3 w-3" />
 												<span>ATS Keyword Booster</span>
 											</span>
@@ -948,7 +948,7 @@
 													type="button"
 													disabled={isGenerating}
 													onclick={injectAllMissingAndRegenerate}
-													class="px-1.5 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-mono text-[10px] transition-colors cursor-pointer disabled:opacity-50"
+													class="px-1.5 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] transition-colors cursor-pointer disabled:opacity-50"
 													title="Select all missing JD keywords and weave them into your Skills & Project descriptions"
 												>
 													Inject All → 100%
@@ -958,14 +958,14 @@
 													type="button"
 													disabled={isGenerating}
 													onclick={clearBoostKeywords}
-													class="text-[10px] font-mono text-text-3 hover:text-text-1 underline cursor-pointer"
+													class="text-[11px] text-text-3 hover:text-text-1 underline cursor-pointer"
 												>
 													Reset
 												</button>
 											{/if}
 										</div>
 
-										<p class="text-[10px] text-text-3 leading-snug">
+										<p class="text-[11px] text-text-3 leading-snug">
 											Click any job keyword you know (or type your own) to weave it directly into your <strong class="text-text-2">Skills & Project descriptions</strong>.
 										</p>
 
@@ -976,7 +976,7 @@
 													<button
 														type="button"
 														onclick={() => toggleBoostKeyword(kw)}
-														class={`px-1.5 py-0.5 rounded border text-[10px] font-mono transition-colors cursor-pointer ${
+														class={`px-1.5 py-0.5 rounded border text-[11px] transition-colors cursor-pointer ${
 															active
 																? 'bg-brand-500/20 border-brand-400 text-brand-200 font-semibold'
 																: 'bg-surface-2 border-border text-text-2 hover:border-brand-500/50 hover:text-text-1'
@@ -995,12 +995,12 @@
 												bind:value={customKeywordInput}
 												onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustomBoostKeyword(); } }}
 												placeholder="Add keyword (e.g. GraphQL, CI/CD)..."
-												class="flex-1 h-7 rounded-[5px] border border-border bg-surface-2 px-2 text-[11px] text-text-1 placeholder:text-text-3 focus:border-brand-500 focus:outline-none"
+												class="flex-1 h-7 rounded-[8px] border border-border bg-surface-2 px-2 text-[11px] text-text-1 placeholder:text-text-3 focus:border-brand-500 focus:outline-none"
 											/>
 											<button
 												type="button"
 												onclick={addCustomBoostKeyword}
-												class="h-7 px-2 rounded-[5px] border border-border bg-surface-2 hover:bg-surface-3 text-text-1 text-[11px] inline-flex items-center justify-center cursor-pointer"
+												class="h-7 px-2 rounded-full border border-border bg-surface-2 hover:bg-surface-3 text-text-1 text-[11px] inline-flex items-center justify-center cursor-pointer"
 												title="Add keyword to boost list"
 												aria-label="Add custom keyword"
 											>
@@ -1009,11 +1009,11 @@
 										</div>
 
 										<!-- Placement Mode Selector -->
-										<div class="grid grid-cols-2 gap-1 text-[10px] font-mono">
+										<div class="grid grid-cols-2 gap-1 text-[11px]">
 											<button
 												type="button"
 												onclick={() => (boostMode = 'skills_and_projects')}
-												class={`h-6 rounded-[4px] border transition-colors cursor-pointer ${
+												class={`h-6 rounded-full border transition-colors cursor-pointer ${
 													boostMode === 'skills_and_projects'
 														? 'border-brand-500 bg-brand-500/15 text-brand-300 font-semibold'
 														: 'border-border bg-surface-2 text-text-3 hover:text-text-1'
@@ -1024,7 +1024,7 @@
 											<button
 												type="button"
 												onclick={() => (boostMode = 'skills_only')}
-												class={`h-6 rounded-[4px] border transition-colors cursor-pointer ${
+												class={`h-6 rounded-full border transition-colors cursor-pointer ${
 													boostMode === 'skills_only'
 														? 'border-brand-500 bg-brand-500/15 text-brand-300 font-semibold'
 														: 'border-border bg-surface-2 text-text-3 hover:text-text-1'
@@ -1039,7 +1039,7 @@
 												type="button"
 												disabled={isGenerating}
 												onclick={() => loadTailoredResume(true)}
-												class="w-full h-8 rounded-[6px] bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+												class="w-full h-8 rounded-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-sm"
 											>
 												<Sparkles class="h-3.5 w-3.5 {isGenerating ? 'animate-spin' : ''}" />
 												<span>Weave {selectedBoostKeywords.length} Keyword{selectedBoostKeywords.length === 1 ? '' : 's'} into CV</span>
@@ -1050,7 +1050,7 @@
 									<!-- Targeted Fitting Project Generator & Editor -->
 									<div class="pt-2.5 mt-2 border-t border-border space-y-2">
 										<div class="flex items-center justify-between gap-1.5">
-											<span class="font-mono text-[10px] uppercase tracking-wider text-emerald-400 flex items-center gap-1 font-semibold">
+											<span class="text-[11px] text-emerald-400 flex items-center gap-1 font-semibold">
 												<FolderPlus class="h-3 w-3" />
 												<span>Fit Project for This Job</span>
 											</span>
@@ -1058,7 +1058,7 @@
 												<button
 													type="button"
 													onclick={removeCustomProject}
-													class="text-[10px] font-mono text-red-400 hover:text-red-300 inline-flex items-center gap-0.5 cursor-pointer"
+													class="text-[11px] text-red-400 hover:text-red-300 inline-flex items-center gap-0.5 cursor-pointer"
 												>
 													<Trash2 class="h-2.5 w-2.5" />
 													<span>Remove</span>
@@ -1066,7 +1066,7 @@
 											{/if}
 										</div>
 
-										<p class="text-[10px] text-text-3 leading-snug">
+										<p class="text-[11px] text-text-3 leading-snug">
 											Generate a targeted portfolio project covering this role's missing stack & add it right at the top of your CV.
 										</p>
 
@@ -1075,7 +1075,7 @@
 												type="button"
 												disabled={isSuggestingProject || isGenerating}
 												onclick={() => handleGenerateFittingProject(true)}
-												class="flex-1 h-8 rounded-[6px] border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-50 text-emerald-300 text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+												class="flex-1 h-8 rounded-full border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-50 text-emerald-300 text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
 											>
 												<Wand2 class="h-3.5 w-3.5 {isSuggestingProject ? 'animate-spin' : ''}" />
 												<span>{isSuggestingProject ? 'Designing Project...' : customProjects.length > 0 ? 'Regenerate Fit Project' : 'AI Fit Project + Keywords'}</span>
@@ -1084,7 +1084,7 @@
 												<button
 													type="button"
 													onclick={() => (showProjectEditor = true)}
-													class="h-8 px-2 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-2 text-[10px] font-mono cursor-pointer"
+													class="h-8 px-2 rounded-full border border-border bg-surface-2 hover:bg-surface-3 text-text-2 text-[11px] cursor-pointer"
 													title="Write your own custom project manually"
 												>
 													Custom
@@ -1093,28 +1093,28 @@
 										</div>
 
 										{#if showProjectEditor}
-											<div class="rounded-[6px] border border-border bg-surface-2/60 p-2.5 space-y-2 text-[11px]">
+											<div class="rounded-[12px] bg-surface-container-high p-2.5 space-y-2 text-[11px]">
 												<input
 													type="text"
 													bind:value={draftProjName}
 													placeholder="Project name (e.g. CloudPulse Kubernetes Lab)"
-													class="w-full h-7 rounded-[4px] border border-border bg-surface-1 px-2 text-[11px] text-text-1 focus:border-brand-500 focus:outline-none"
+													class="w-full h-7 rounded-[8px] border border-border bg-surface-1 px-2 text-[11px] text-text-1 focus:border-brand-500 focus:outline-none"
 												/>
 												<input
 													type="text"
 													bind:value={draftProjTech}
 													placeholder="Stack (comma-separated: Docker, GraphQL, NestJS...)"
-													class="w-full h-7 rounded-[4px] border border-border bg-surface-1 px-2 text-[11px] font-mono text-text-1 focus:border-brand-500 focus:outline-none"
+													class="w-full h-7 rounded-[8px] border border-border bg-surface-1 px-2 text-[11px] font-mono text-text-1 focus:border-brand-500 focus:outline-none"
 												/>
 												<textarea
 													bind:value={draftProjBullets}
 													rows="4"
 													placeholder="Project bullets (one per line)..."
-													class="w-full rounded-[4px] border border-border bg-surface-1 p-2 text-[11px] text-text-1 leading-snug focus:border-brand-500 focus:outline-none resize-y"
+													class="w-full rounded-[8px] border border-border bg-surface-1 p-2 text-[11px] text-text-1 leading-snug focus:border-brand-500 focus:outline-none resize-y"
 												></textarea>
 
 												{#if draftProjBuildTip}
-													<div class="rounded-[4px] border border-brand-500/25 bg-brand-500/10 p-2 text-[10px] text-brand-200 flex items-start gap-1.5 leading-snug">
+													<div class="rounded-[8px] border border-brand-500/25 bg-brand-500/10 p-2 text-[11px] text-brand-200 flex items-start gap-1.5 leading-snug">
 														<Lightbulb class="h-3 w-3 text-brand-400 shrink-0 mt-0.5" />
 														<span><strong>Build before interview:</strong> {draftProjBuildTip}</span>
 													</div>
@@ -1124,7 +1124,7 @@
 													type="button"
 													disabled={isGenerating}
 													onclick={applyDraftProjectToCv}
-													class="w-full h-7 rounded-[5px] bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white text-[11px] font-medium transition-colors cursor-pointer"
+													class="w-full h-7 rounded-full bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white text-[11px] font-medium transition-colors cursor-pointer"
 												>
 													{customProjects.length > 0 ? 'Update Project on CV' : 'Add Project to CV'}
 												</button>
@@ -1136,7 +1136,7 @@
 						{/if}
 
 						{#if tailoringMeta?.changes?.length}
-							<div class="rounded-[6px] border border-brand-500/20 bg-brand-500/5 p-3 space-y-1.5 text-[11px]">
+							<div class="rounded-[12px] border border-brand-500/20 bg-brand-500/5 p-3 space-y-1.5 text-[11px]">
 								<div class="font-semibold text-brand-400 flex items-center gap-1.5">
 									<Sparkles class="h-3.5 w-3.5" />
 									<span>What AI Adapted</span>
@@ -1150,7 +1150,7 @@
 						{/if}
 
 						<!-- ATS Verification Badge -->
-						<div class="rounded-[6px] border border-emerald-500/20 bg-emerald-500/10 p-3 space-y-1 text-[11px]">
+						<div class="rounded-[12px] border border-emerald-500/20 bg-emerald-500/10 p-3 space-y-1 text-[11px]">
 							<div class="flex items-center gap-1.5 font-semibold text-emerald-400">
 								<Check class="h-3.5 w-3.5" />
 								<span>ATS Safe Guarantee</span>
@@ -1161,7 +1161,7 @@
 						</div>
 
 						{#if warnings.length > 0}
-							<div class="rounded-[6px] border border-amber-500/30 bg-amber-500/10 p-3 space-y-1.5 text-[11px]">
+							<div class="rounded-[12px] border border-amber-500/30 bg-amber-500/10 p-3 space-y-1.5 text-[11px]">
 								<div class="font-semibold text-amber-400">To improve this CV</div>
 								<ul class="list-disc pl-4 space-y-1 text-text-2 leading-relaxed">
 									{#each warnings as w}
@@ -1174,11 +1174,11 @@
 						<!-- DESIGN & LAYOUT TAB (magic-resume GlobalSettings + LayoutSetting) -->
 						<div class="space-y-2">
 							<div class="flex items-center justify-between">
-								<span class="font-mono text-[11px] text-text-3 uppercase tracking-wider">Accent Color</span>
+								<span class="text-[11px] text-text-3">Accent Color</span>
 								<button
 									type="button"
 									onclick={resetDesign}
-									class="text-[10px] text-text-3 hover:text-text-1 inline-flex items-center gap-1"
+									class="text-[11px] text-text-3 hover:text-text-1 inline-flex items-center gap-1"
 								>
 									<RotateCcw class="h-3 w-3" />
 									Reset
@@ -1189,7 +1189,7 @@
 									<button
 										type="button"
 										onclick={() => (themeColor = c.id)}
-										class={`h-6 px-2 rounded-[5px] border text-[10px] font-mono inline-flex items-center gap-1.5 transition-all ${themeColor === c.id ? 'border-brand-400 ring-1 ring-brand-400 bg-surface-1 text-text-1' : 'border-border bg-surface-2 text-text-2 hover:text-text-1'}`}
+										class={`h-6 px-2 rounded-full border text-[11px] inline-flex items-center gap-1.5 transition-all ${themeColor === c.id ? 'border-brand-400 ring-1 ring-brand-400 bg-surface-1 text-text-1' : 'border-border bg-surface-2 text-text-2 hover:text-text-1'}`}
 										title={c.label}
 									>
 										<span class="h-2.5 w-2.5 rounded-full shrink-0" style={`background:${c.color}`}></span>
@@ -1208,13 +1208,13 @@
 
 						<!-- Typography Preset -->
 						<div class="space-y-1.5 pt-2 border-t border-border">
-							<span class="font-mono text-[11px] text-text-3 uppercase tracking-wider block">Typography</span>
+							<span class="text-[11px] text-text-3 block">Typography</span>
 							<div class="grid grid-cols-3 gap-1">
 								{#each [{ id: 'template', label: 'Default' }, { id: 'sans', label: 'Sans' }, { id: 'serif', label: 'Serif' }] as fp}
 									<button
 										type="button"
 										onclick={() => (fontPreset = fp.id as 'template' | 'sans' | 'serif')}
-										class={`h-7 rounded-[5px] border text-[11px] font-medium transition-colors ${fontPreset === fp.id ? 'border-brand-500 bg-brand-500/15 text-brand-300' : 'border-border bg-surface-1 text-text-2 hover:text-text-1'}`}
+										class={`h-7 rounded-full border text-[11px] font-medium transition-colors ${fontPreset === fp.id ? 'border-brand-500 bg-brand-500/15 text-brand-300' : 'border-border bg-surface-1 text-text-2 hover:text-text-1'}`}
 									>
 										{fp.label}
 									</button>
@@ -1224,7 +1224,7 @@
 
 						<!-- Density Preset (Auto 1-Page Compact vs Balanced vs Spacious) -->
 						<div class="space-y-1.5 pt-2 border-t border-border">
-							<span class="font-mono text-[11px] text-text-3 uppercase tracking-wider flex items-center gap-1">
+							<span class="text-[11px] text-text-3 flex items-center gap-1">
 								<Sliders class="h-3 w-3" />
 								Page Fit Density
 							</span>
@@ -1233,7 +1233,7 @@
 									<button
 										type="button"
 										onclick={() => applyDensityPreset(d.id as 'compact' | 'balanced' | 'spacious')}
-										class={`h-7 rounded-[5px] border text-[11px] font-medium transition-colors ${densityPreset === d.id ? 'border-brand-500 bg-brand-500/15 text-brand-300' : 'border-border bg-surface-1 text-text-2 hover:text-text-1'}`}
+										class={`h-7 rounded-full border text-[11px] font-medium transition-colors ${densityPreset === d.id ? 'border-brand-500 bg-brand-500/15 text-brand-300' : 'border-border bg-surface-1 text-text-2 hover:text-text-1'}`}
 									>
 										{d.label}
 									</button>
@@ -1244,7 +1244,7 @@
 						<!-- Fine Typography & Spacing Sliders -->
 						<div class="space-y-3 pt-2 border-t border-border text-[11px]">
 							<label class="block space-y-1">
-								<span class="flex justify-between text-text-2"><span>Font Size</span><span class="font-mono text-text-3">{fontSizePt}pt</span></span>
+								<span class="flex justify-between text-text-2"><span>Font Size</span><span class="text-text-3">{fontSizePt}pt</span></span>
 								<input type="range" min="7.8" max="10.4" step="0.1" bind:value={fontSizePt} class="w-full accent-brand-500" />
 							</label>
 							<label class="block space-y-1">
@@ -1263,10 +1263,10 @@
 
 						<!-- Reorder & Toggle Sections (magic-resume LayoutSetting style) -->
 						<div class="space-y-2 pt-2 border-t border-border">
-							<span class="font-mono text-[11px] text-text-3 uppercase tracking-wider block">Section Order & Visibility</span>
+							<span class="text-[11px] text-text-3 block">Section Order & Visibility</span>
 							<div class="space-y-1.5">
 								{#each sectionOrder as secKey, i}
-									<div class="flex items-center justify-between gap-2 rounded-[5px] border border-border bg-surface-1 px-2.5 py-1.5">
+									<div class="flex items-center justify-between gap-2 rounded-[8px] border border-border bg-surface-1 px-2.5 py-1.5">
 										<label class="flex items-center gap-2 text-xs text-text-1 cursor-pointer flex-1">
 											<input
 												type="checkbox"
@@ -1305,28 +1305,28 @@
 			</div>
 
 			<!-- Right Preview Pane: A4 Paper Canvas -->
-			<div bind:this={previewPaneEl} class={`flex-1 bg-zinc-950/95 overflow-auto p-3 sm:p-6 ${mobileShowControls ? 'hidden md:block' : 'block'}`}>
+			<div bind:this={previewPaneEl} class={`flex-1 bg-surface-dim overflow-auto p-3 sm:p-6 ${mobileShowControls ? 'hidden md:block' : 'block'}`}>
 				{#if isGenerating}
-					<div class="h-full flex flex-col items-center justify-center gap-3 py-20 text-text-3 font-mono text-xs">
+					<div class="h-full flex flex-col items-center justify-center gap-3 py-20 text-text-3 text-xs">
 						<Sparkles class="h-6 w-6 animate-spin text-brand-400" />
 						<span>{autoFitMode ? 'Building boosted CV with targeted project & keywords...' : 'Synthesizing strict ATS resume from your verified CV...'}</span>
 					</div>
 				{:else if generatedHtml}
 					{#if autoFitMode && (customProjects.length > 0 || (atsAnalysis?.injectedKeywords?.length ?? 0) > 0)}
-						<div class="max-w-[794px] mx-auto mb-3 rounded-[8px] border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 flex items-center justify-between gap-3 flex-wrap text-xs">
+						<div class="max-w-[794px] mx-auto mb-3 rounded-[16px] border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 flex items-center justify-between gap-3 flex-wrap text-xs">
 							<div class="space-y-0.5 min-w-0">
 								<div class="flex items-center gap-2 flex-wrap">
-									<span class="font-mono font-semibold text-emerald-300 inline-flex items-center gap-1">
+									<span class="font-semibold text-emerald-300 inline-flex items-center gap-1">
 										<Zap class="h-3.5 w-3.5" />
 										<span>Opportunity Fit Boost Active</span>
 									</span>
 									{#if typeof atsAnalysis?.keywordScore === 'number'}
-										<span class="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-200">
+										<span class="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[11px] font-bold text-emerald-200">
 											ATS {atsAnalysis.keywordScore}%
 										</span>
 									{/if}
 								</div>
-								<p class="text-[11px] text-emerald-100/90 truncate">
+								<p class="text-xs text-on-surface-variant truncate">
 									{#if customProjects[0]}
 										Suggested Fit Project: <strong>{customProjects[0].name}</strong>
 									{/if}
@@ -1339,14 +1339,14 @@
 								<button
 									type="button"
 									onclick={() => { sidebarTab = 'tailor'; showProjectEditor = true; mobileShowControls = true; }}
-									class="h-7 px-2.5 rounded-[5px] border border-emerald-400/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-[11px] font-medium whitespace-nowrap cursor-pointer"
+									class="h-7 px-2.5 rounded-full border border-emerald-400/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-[11px] font-medium whitespace-nowrap cursor-pointer"
 								>
 									Edit Fit Project
 								</button>
 								<button
 									type="button"
 									onclick={() => toggleAutoFitMode(false)}
-									class="h-7 px-2 rounded-[5px] border border-border bg-surface-2 hover:bg-surface-3 text-text-2 text-[11px] font-mono whitespace-nowrap cursor-pointer"
+									class="h-7 px-2 rounded-full border border-border bg-surface-2 hover:bg-surface-3 text-text-2 text-[11px] whitespace-nowrap cursor-pointer"
 								>
 									Strict Mode
 								</button>
@@ -1366,7 +1366,7 @@
 						</div>
 					</div>
 				{:else}
-					<div class="py-20 text-center text-text-3 font-mono text-xs">
+					<div class="py-20 text-center text-text-3 text-xs">
 						No preview data available.
 					</div>
 				{/if}

@@ -87,23 +87,23 @@
 			role="dialog"
 			aria-modal="true"
 			aria-label="Upload and Parse CV"
-			class="pointer-events-auto w-full max-w-[500px] max-h-[90vh] overflow-y-auto rounded-[10px] border border-border bg-surface-1 p-6 shadow-2xl space-y-5 animate-in zoom-in-95 duration-150"
+			class="pointer-events-auto w-full max-w-[500px] max-h-[90vh] overflow-y-auto rounded-[16px] bg-surface-container p-6 shadow-2xl space-y-5 animate-in zoom-in-95 duration-150"
 		>
 		<div class="flex items-center justify-between">
 			<div class="flex items-center gap-2.5">
-				<div class="h-8 w-8 rounded-[6px] bg-brand-500/10 border border-brand-500/20 flex items-center justify-center text-brand-400">
+				<div class="h-8 w-8 rounded-[12px] bg-brand-500/10 border border-brand-500/20 flex items-center justify-center text-brand-400">
 					<UploadCloud class="h-4 w-4" />
 				</div>
 				<div>
-					<h3 class="text-sm font-semibold text-text-1">Upload & Parse CV (PDF)</h3>
-					<p class="text-[11px] font-mono text-text-3">Extract real tech skills & score 0-100% matches</p>
+					<h3 class="text-base font-medium text-on-surface">Upload & Parse CV (PDF)</h3>
+					<p class="text-[11px] text-text-3">Extract real tech skills & score 0-100% matches</p>
 				</div>
 			</div>
 			<button
 				type="button"
 				onclick={onClose}
 				aria-label="Close upload modal"
-				class="h-8 w-8 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1 inline-flex items-center justify-center transition-colors cursor-pointer"
+				class="h-8 w-8 rounded-full border border-border bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1 inline-flex items-center justify-center transition-colors cursor-pointer"
 			>
 				<X class="h-4 w-4" />
 			</button>
@@ -114,7 +114,7 @@
 			ondragover={(e) => { e.preventDefault(); isDragging = true; }}
 			ondragleave={() => (isDragging = false)}
 			ondrop={onDrop}
-			class={`relative flex flex-col items-center justify-center rounded-[8px] border-2 border-dashed p-8 text-center transition-colors cursor-pointer ${
+			class={`relative flex flex-col items-center justify-center rounded-[16px] border-2 border-dashed p-8 text-center transition-colors cursor-pointer ${
 				isDragging
 					? 'border-brand-500 bg-brand-500/5'
 					: 'border-border-strong hover:border-text-3 bg-surface-2/40'
@@ -124,20 +124,20 @@
 
 			{#if isUploading}
 				<Sparkles class="h-8 w-8 text-brand-400 animate-spin mb-2" />
-				<span class="text-xs font-semibold text-text-1">Analyzing Coordinate Layout & Parsing Skills...</span>
-				<span class="text-[11px] font-mono text-text-3 mt-1">Extracting contact, companies, PFE projects, and stack</span>
+				<span class="text-sm font-medium text-on-surface">Analyzing Coordinate Layout & Parsing Skills...</span>
+				<span class="text-[11px] text-text-3 mt-1">Extracting contact, companies, PFE projects, and stack</span>
 			{:else}
 				<FileText class="h-8 w-8 text-text-3 mb-2" />
-				<span class="text-xs font-semibold text-text-1">Drag and drop your PDF resume here</span>
+				<span class="text-sm font-medium text-on-surface">Drag and drop your PDF resume here</span>
 				<span class="text-[11px] text-text-3 mt-1">or click to browse local files</span>
-				<span class="rounded-[4px] bg-surface-3 border border-border px-2 py-0.5 text-[10px] font-mono text-text-2 mt-3">
+				<span class="rounded-[8px] bg-surface-3 border border-border px-2 py-0.5 text-[11px] text-text-2 mt-3">
 					100% Offline Coordinate Parser • No Cloud Data Leaks
 				</span>
 			{/if}
 		</label>
 
 		{#if uploadError}
-			<div class="rounded-[6px] border border-red-500/20 bg-red-500/10 p-3 flex items-center gap-2 text-xs text-red-400">
+			<div class="rounded-[12px] border border-red-500/20 bg-red-500/10 p-3 flex items-center gap-2 text-xs text-red-400">
 				<AlertCircle class="h-4 w-4 shrink-0" />
 				<span>{uploadError}</span>
 			</div>
@@ -145,12 +145,12 @@
 
 		{#if activeSkills.length > 0}
 			<div class="space-y-2 pt-2 border-t border-border">
-				<span class="text-[11px] font-mono text-text-3 block uppercase tracking-wider">
+				<span class="text-[11px] text-text-3 block">
 					Currently Active Stack ({activeSkills.length})
 				</span>
 				<div class="flex items-center gap-1.5 flex-wrap max-h-24 overflow-y-auto">
 					{#each activeSkills as s}
-						<span class="rounded-[4px] bg-surface-2 border border-border px-2 py-0.5 text-[11px] font-mono text-text-2">
+						<span class="rounded-[8px] bg-surface-2 border border-border px-2 py-0.5 text-[11px] text-text-2">
 							{s}
 						</span>
 					{/each}

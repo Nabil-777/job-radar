@@ -112,7 +112,7 @@
 
 			<a
 				href="/"
-				class="h-8 px-3 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1 text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
+				class="h-8 px-3 rounded-full border border-border bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1 text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
 			>
 				<ArrowLeft class="h-3.5 w-3.5" />
 				<span>Back to Job Radar</span>
@@ -124,7 +124,7 @@
 		<div class="w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
 			<!-- Left Value Column -->
 			<div class="space-y-5 hidden md:block pr-4">
-				<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-brand-500/25 bg-brand-500/10 text-[11px] font-mono text-brand-400">
+				<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-brand-500/25 bg-brand-500/10 text-[11px] text-brand-400">
 					<ShieldCheck class="h-3.5 w-3.5" />
 					<span>Free Account · Full Data Isolation</span>
 				</div>
@@ -154,7 +154,7 @@
 			</div>
 
 			<!-- Right Signup Card -->
-			<div class="rounded-[10px] border border-border bg-surface-1 p-6 sm:p-7 shadow-2xl space-y-5">
+			<div class="rounded-[16px] border border-border bg-surface-1 p-6 sm:p-7 shadow-2xl space-y-5">
 				<div class="space-y-1">
 					<h2 class="text-lg font-semibold text-text-1">Create your free account</h2>
 					<p class="text-xs text-text-3">Takes less than 30 seconds — no credit card required.</p>
@@ -164,7 +164,7 @@
 					type="button"
 					onclick={handleDemo}
 					disabled={isLoading}
-					class="w-full h-9 rounded-[6px] border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+					class="w-full h-9 rounded-full border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
 				>
 					<Zap class="h-3.5 w-3.5 fill-current" />
 					<span>Or try 1-Click Demo Engineer</span>
@@ -172,17 +172,17 @@
 
 				<div class="relative flex items-center justify-center">
 					<div class="border-t border-border w-full"></div>
-					<span class="bg-surface-1 px-3 text-[11px] font-mono text-text-3 absolute">sign up with email</span>
+					<span class="bg-surface-1 px-3 text-[11px] text-text-3 absolute">sign up with email</span>
 				</div>
 
 				<form onsubmit={handleSubmit} class="space-y-3.5 text-xs">
 					{#if errorMessage}
-						<div role="alert" class="rounded-[6px] border border-red-500/40 bg-red-500/10 px-3 py-2 text-[11px] text-red-300">
+						<div role="alert" class="rounded-[12px] border border-red-500/40 bg-red-500/10 px-3 py-2 text-[11px] text-red-300">
 							{errorMessage}
 						</div>
 					{/if}
 					<div class="space-y-1">
-						<label for="signup-fullname" class="font-mono text-[11px] text-text-3 block">Full Name</label>
+						<label for="signup-fullname" class="text-[11px] text-text-3 block">Full Name</label>
 						<div class="relative">
 							<User class="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-3" />
 							<input
@@ -193,13 +193,13 @@
 								required
 								minlength="2"
 								autocomplete="name"
-								class="w-full h-9 rounded-[6px] border border-border bg-surface-2 pl-9 pr-3 text-xs text-text-1 focus:border-brand-500 focus:outline-none"
+								class="w-full h-9 rounded-[12px] border border-border bg-surface-2 pl-9 pr-3 text-xs text-text-1 focus:border-brand-500 focus:outline-none"
 							/>
 						</div>
 					</div>
 
 					<div class="space-y-1">
-						<label for="signup-email" class="font-mono text-[11px] text-text-3 block">Email Address</label>
+						<label for="signup-email" class="text-[11px] text-text-3 block">Email Address</label>
 						<div class="relative">
 							<Mail class="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-3" />
 							<input
@@ -209,16 +209,16 @@
 								placeholder="engineer@jobradar.ma"
 								required
 								autocomplete="email"
-								class="w-full h-9 rounded-[6px] border border-border bg-surface-2 pl-9 pr-3 text-xs text-text-1 focus:border-brand-500 focus:outline-none"
+								class="w-full h-9 rounded-[12px] border border-border bg-surface-2 pl-9 pr-3 text-xs text-text-1 focus:border-brand-500 focus:outline-none"
 							/>
 						</div>
 					</div>
 
 					<div class="space-y-1">
 						<div class="flex items-center justify-between">
-							<label for="signup-password" class="font-mono text-[11px] text-text-3">Password</label>
+							<label for="signup-password" class="text-[11px] text-text-3">Password</label>
 							{#if passwordStrength.label}
-								<span class="text-[10px] font-mono text-text-3">{passwordStrength.label}</span>
+								<span class="text-[11px] text-text-3">{passwordStrength.label}</span>
 							{/if}
 						</div>
 						<div class="relative">
@@ -231,7 +231,7 @@
 								required
 								minlength="8"
 								autocomplete="new-password"
-								class="w-full h-9 rounded-[6px] border border-border bg-surface-2 pl-9 pr-9 text-xs text-text-1 focus:border-brand-500 focus:outline-none"
+								class="w-full h-9 rounded-[12px] border border-border bg-surface-2 pl-9 pr-9 text-xs text-text-1 focus:border-brand-500 focus:outline-none"
 							/>
 							<button
 								type="button"
@@ -256,7 +256,7 @@
 					</div>
 
 					<div class="space-y-1">
-						<label for="signup-confirm" class="font-mono text-[11px] text-text-3 block">Confirm Password</label>
+						<label for="signup-confirm" class="text-[11px] text-text-3 block">Confirm Password</label>
 						<div class="relative">
 							<Lock class="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-3" />
 							<input
@@ -267,7 +267,7 @@
 								required
 								minlength="8"
 								autocomplete="new-password"
-								class="w-full h-9 rounded-[6px] border border-border bg-surface-2 pl-9 pr-3 text-xs text-text-1 focus:border-brand-500 focus:outline-none"
+								class="w-full h-9 rounded-[12px] border border-border bg-surface-2 pl-9 pr-3 text-xs text-text-1 focus:border-brand-500 focus:outline-none"
 							/>
 						</div>
 					</div>
@@ -275,7 +275,7 @@
 					<button
 						type="submit"
 						disabled={isLoading}
-						class="w-full h-9 rounded-[6px] bg-brand-500 hover:bg-brand-600 text-white font-medium text-xs transition-colors cursor-pointer disabled:opacity-50 mt-1"
+						class="w-full h-9 rounded-full bg-brand-500 hover:bg-brand-600 text-white font-medium text-xs transition-colors cursor-pointer disabled:opacity-50 mt-1"
 					>
 						{isLoading ? 'Creating account...' : 'Create Free Account'}
 					</button>

@@ -741,7 +741,7 @@
 							<ShieldCheck class="h-5 w-5" />
 							<span>Admin Dashboard</span>
 						</span>
-						<span class="rounded-full bg-amber-500/20 px-2 py-0.5 text-xs font-medium font-semibold text-amber-300 uppercase">
+						<span class="rounded-full bg-amber-500/20 px-2 py-0.5 text-xs font-medium font-semibold text-amber-300">
 							ADM
 						</span>
 					</button>
@@ -860,7 +860,7 @@
 						<span class="sm:hidden">{mobileBreadcrumb}</span>
 						<span class="hidden sm:inline">{activeBreadcrumb}</span>
 					</h2>
-					<span class="hidden md:inline-flex items-center gap-1.5 rounded-[8px] bg-success-container px-2.5 h-7 text-xs font-medium text-on-success-container shrink-0 whitespace-nowrap">
+					<span class="hidden md:inline-flex items-center gap-1.5 rounded-[16px] bg-success-container px-2.5 h-7 text-xs font-medium text-on-success-container shrink-0 whitespace-nowrap">
 						<span class="h-1.5 w-1.5 rounded-full bg-current animate-pulse"></span>
 						{activeStatusPill}
 					</span>
@@ -879,7 +879,7 @@
 							placeholder={globalSearchPlaceholder}
 							class="w-full h-11 rounded-full bg-surface-container-high pl-11 pr-16 text-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary"
 						/>
-						<kbd class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-[6px] bg-surface-container-highest px-1.5 py-0.5 text-[11px] font-medium text-on-surface-variant">
+						<kbd class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-[12px] bg-surface-container-highest px-1.5 py-0.5 text-[11px] font-medium text-on-surface-variant">
 							Ctrl K
 						</kbd>
 					</div>
@@ -1085,29 +1085,29 @@
 		{:else if currentTab === 'remote-ma'}
 			<div class="space-y-4">
 				<!-- Intro Banner -->
-				<div class="rounded-[8px] border border-emerald-500/25 bg-emerald-500/5 p-4 sm:p-5 flex items-start justify-between gap-4 flex-wrap">
+				<div class="rounded-[28px] bg-surface-container-low p-4 sm:p-6 flex items-start justify-between gap-4 flex-wrap">
 					<div class="space-y-1.5 max-w-2xl">
 						<div class="flex items-center gap-2 flex-wrap">
-							<span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-mono text-emerald-300">
+							<span class="inline-flex items-center gap-1.5 h-7 rounded-[8px] bg-success-container px-2.5 text-xs font-medium text-on-success-container">
 								<CheckCircle2 class="h-3 w-3" />
 								<span>Morocco-Eligible Filter Active</span>
 							</span>
-							<span class="text-[11px] font-mono text-text-3">
+							<span class="hidden sm:inline text-xs text-on-surface-variant">
 								US / UK / EU-only & 5+ yr Senior listings automatically excluded
 							</span>
 						</div>
-						<h1 class="text-lg sm:text-xl font-semibold tracking-tight text-text-1">
+						<h1 class="text-[20px] sm:text-[32px] leading-tight font-normal text-on-surface">
 							Remote From Morocco — Entry-Level IT & Accessible No-Degree Roles
 						</h1>
-						<p class="text-xs text-text-2 leading-relaxed">
+						<p class="hidden sm:block text-sm sm:text-base text-on-surface-variant leading-relaxed">
 							Live Worldwide & EMEA remote roles accepting applicants from Morocco — covering Junior IT / QA / Helpdesk as well as accessible no-strict-requirement remote fields (Customer Support, AI Rater, Virtual Assistant, Data Entry, Content & Bilingual FR/EN/AR).
 						</p>
 					</div>
 				</div>
 
 				<!-- Category & Track Filter Bar -->
-				<div class="rounded-[8px] border border-border bg-surface-1/70 p-4 space-y-3">
-					<div class="flex items-center gap-1.5 flex-wrap">
+				<div class="rounded-[16px] bg-surface-container p-4 space-y-3">
+					<div class="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap sm:overflow-visible">
 						{#each [
 							{ id: 'all', label: 'All Remote MA', count: remoteMaStats.total },
 							{ id: 'it-entry', label: '💻 IT & Tech Entry', count: remoteMaStats.itEntryCount },
@@ -1120,14 +1120,14 @@
 							<button
 								type="button"
 								onclick={() => selectRemoteMaTrack(pill.id)}
-								class={`h-7 px-2.5 rounded-[6px] border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+								class={`state-layer h-8 px-3 rounded-[8px] border text-sm font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
 									remoteMaTrack === pill.id
-										? 'bg-emerald-600 border-emerald-500 text-white shadow-sm'
-										: 'bg-surface-2 border-border text-text-2 hover:text-text-1 hover:bg-surface-3'
+										? 'bg-secondary-container border-transparent text-on-secondary-container'
+										: 'border-outline-variant text-on-surface-variant'
 								}`}
 							>
 								<span>{pill.label}</span>
-								<span class={`rounded px-1 text-[10px] font-mono ${remoteMaTrack === pill.id ? 'bg-black/20 text-white' : 'bg-surface-1 text-text-3'}`}>
+								<span class={`rounded px-1 text-[11px] opacity-80`}>
 									{pill.count}
 								</span>
 							</button>
@@ -1136,23 +1136,23 @@
 
 					<div class="flex items-center gap-2 flex-wrap">
 						<div class="relative flex-1 min-w-[200px]">
-							<Search class="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-3" />
+							<Search class="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-on-surface-variant" />
 							<input
 								type="text"
 								value={remoteMaQuery}
 								oninput={(e) => handleRemoteMaSearch((e.target as HTMLInputElement).value)}
 								placeholder="Search e.g. French, Support, Junior React, Virtual Assistant, QA, Rater..."
-								class="w-full h-8 rounded-[6px] border border-border bg-surface-2 pl-9 pr-3 text-xs text-text-1 placeholder:text-text-3 focus:border-emerald-500 focus:outline-none"
+								class="w-full h-12 rounded-full bg-surface-container-high pl-11 pr-4 text-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary"
 							/>
 						</div>
 
 						<button
 							type="button"
 							onclick={() => { remoteMaFreshOnly = !remoteMaFreshOnly; loadRemoteMaData(false); }}
-							class={`h-8 px-3 rounded-[6px] border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+							class={`state-layer h-8 px-3 rounded-[8px] border text-sm font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
 								remoteMaFreshOnly
-									? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-									: 'bg-surface-2 border-border text-text-2 hover:text-text-1'
+									? 'bg-secondary-container border-transparent text-on-secondary-container'
+									: 'border-outline-variant text-on-surface-variant'
 							}`}
 						>
 							<Sparkles class="h-3.5 w-3.5" />
@@ -1169,7 +1169,7 @@
 						{/each}
 					</div>
 				{:else if remoteMaJobs.length > 0}
-					<div class="space-y-2.5">
+					<div class="space-y-3">
 						{#each remoteMaJobs as job (job.id)}
 							<JobCard
 								{job}
@@ -1180,9 +1180,9 @@
 						{/each}
 					</div>
 				{:else}
-					<div class="rounded-[8px] border border-border bg-surface-1 p-12 text-center space-y-3">
+					<div class="rounded-[16px] bg-surface-container p-12 text-center space-y-3">
 						<Globe class="h-8 w-8 text-text-3 mx-auto" />
-						<h3 class="text-sm font-semibold text-text-1">No Remote MA roles match this filter</h3>
+						<h3 class="text-base font-medium text-on-surface">No Remote MA roles match this filter</h3>
 						<p class="text-xs text-text-3 max-w-sm mx-auto">
 							Try switching to "All Remote MA" or clearing the search box to see all Worldwide & EMEA openings.
 						</p>
@@ -1194,7 +1194,7 @@
 								remoteMaFreshOnly = false;
 								loadRemoteMaData(false);
 							}}
-							class="h-8 px-3 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-1 text-xs font-medium cursor-pointer"
+							class="h-8 px-3 rounded-full border border-border bg-surface-2 hover:bg-surface-3 text-text-1 text-xs font-medium cursor-pointer"
 						>
 							Show All Remote MA Roles
 						</button>
@@ -1206,30 +1206,30 @@
 		{:else if currentTab === 'vibe-coders'}
 			<div class="space-y-4">
 				<!-- Intro Banner (Carbon & Teal Accent) -->
-				<div class="rounded-[10px] border border-teal-400/25 bg-teal-500/[0.06] p-4 sm:p-5 flex items-start justify-between gap-4 flex-wrap">
+				<div class="rounded-[28px] bg-surface-container-low p-4 sm:p-6 flex items-start justify-between gap-4 flex-wrap">
 					<div class="space-y-1.5 max-w-2xl">
 						<div class="flex items-center gap-2 flex-wrap">
-							<span class="inline-flex items-center gap-1 rounded-[5px] bg-teal-500/15 border border-teal-400/35 px-2 py-0.5 text-[10.5px] font-mono text-teal-300">
+							<span class="inline-flex items-center gap-1.5 h-7 rounded-[8px] bg-tertiary-container px-2.5 text-xs font-medium text-on-tertiary-container">
 								<Wand2 class="h-3 w-3" />
 								<span>7 Live Feeds Active</span>
 							</span>
-							<span class="text-[11px] font-mono text-text-3">
+							<span class="text-xs text-on-surface-variant">
 								{vibeStats.jobsCount} Remote Jobs · {vibeStats.gigsCount} Freelance Gigs · {vibeStats.moroccoOkCount} Morocco/Worldwide OK
 							</span>
 						</div>
-						<h1 class="text-lg sm:text-xl font-semibold tracking-tight text-text-1">
+						<h1 class="text-[20px] sm:text-[32px] leading-tight font-normal text-on-surface">
 							Vibe Coders Hub — AI-Native Builders, AI Agents, n8n Automation & Rapid MVPs
 						</h1>
-						<p class="text-xs text-text-2 leading-relaxed">
+						<p class="hidden sm:block text-sm sm:text-base text-on-surface-variant leading-relaxed">
 							Live roles & freelance briefs specifically looking for builders shipping fast with Cursor, Claude Code, Lovable, Bolt, Supabase, LangGraph / AI Agents, n8n / Make.com, Webflow, Framer & Bubble. Click any listing for Deep Scan, Tailored CV & Pro Cold Email.
 						</p>
 					</div>
 				</div>
 
 				<!-- Track, Work Type & Tool Filter Panel -->
-				<div class="rounded-[10px] border border-border bg-surface-1 p-4 space-y-3">
+				<div class="rounded-[16px] bg-surface-container p-4 space-y-3">
 					<!-- Track Pills -->
-					<div class="flex items-center gap-1.5 flex-wrap">
+					<div class="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap sm:overflow-visible">
 						{#each [
 							{ id: 'all', label: 'All Vibe', count: vibeStats.total },
 							{ id: 'ai-coding', label: 'AI-Native / Cursor', count: vibeStats.byTrack.aiCoding },
@@ -1240,14 +1240,14 @@
 							<button
 								type="button"
 								onclick={() => selectVibeTrack(pill.id)}
-								class={`h-7 px-2.5 rounded-[6px] border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+								class={`state-layer h-8 px-3 rounded-[8px] border text-sm font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
 									vibeTrack === pill.id
-										? 'bg-teal-500 border-teal-400 text-[#0B0B0C] font-semibold shadow-sm'
-										: 'bg-surface-2 border-border text-text-2 hover:text-text-1 hover:bg-surface-3'
+										? 'bg-secondary-container border-transparent text-on-secondary-container'
+										: 'border-outline-variant text-on-surface-variant'
 								}`}
 							>
 								<span>{pill.label}</span>
-								<span class={`rounded px-1 text-[10px] font-mono ${vibeTrack === pill.id ? 'bg-black/20 text-[#0B0B0C]' : 'bg-surface-1 text-text-3'}`}>
+								<span class={`rounded px-1 text-[11px] ${vibeTrack === pill.id ? 'bg-black/20 text-[#0B0B0C]' : 'bg-surface-1 text-text-3'}`}>
 									{pill.count}
 								</span>
 							</button>
@@ -1257,18 +1257,18 @@
 					<!-- Search + Work Type + Morocco OK + Fresh -->
 					<div class="flex items-center gap-2 flex-wrap">
 						<div class="relative flex-1 min-w-[200px]">
-							<Search class="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-3" />
+							<Search class="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-on-surface-variant" />
 							<input
 								type="text"
 								value={vibeQuery}
 								oninput={(e) => handleVibeSearch((e.target as HTMLInputElement).value)}
 								placeholder="Search Cursor, Claude Code, Lovable, n8n, Supabase, AI Agent, Webflow..."
-								class="w-full h-8 rounded-[6px] border border-border bg-surface-2 pl-9 pr-3 text-xs text-text-1 placeholder:text-text-3 focus:border-teal-400 focus:outline-none"
+								class="w-full h-12 rounded-full bg-surface-container-high pl-11 pr-4 text-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary"
 							/>
 						</div>
 
 						<!-- Work Type Switcher -->
-						<div class="inline-flex rounded-[6px] border border-border bg-surface-2 p-0.5 text-xs">
+						<div class="inline-flex rounded-[12px] bg-surface-container-high p-0.5 text-xs">
 							{#each [
 								{ id: 'all', label: 'All' },
 								{ id: 'job', label: `Jobs (${vibeStats.jobsCount})` },
@@ -1277,9 +1277,9 @@
 								<button
 									type="button"
 									onclick={() => selectVibeWorkType(wt.id)}
-									class={`h-7 px-2.5 rounded-[4px] font-medium transition-colors cursor-pointer ${
+									class={`h-7 px-2.5 rounded-full font-medium transition-colors cursor-pointer ${
 										vibeWorkType === wt.id
-											? 'bg-teal-500 text-[#0B0B0C] font-semibold'
+											? 'bg-secondary-container text-on-secondary-container font-semibold'
 											: 'text-text-2 hover:text-text-1'
 									}`}
 								>
@@ -1291,10 +1291,10 @@
 						<button
 							type="button"
 							onclick={() => { vibeMoroccoOnly = !vibeMoroccoOnly; loadVibeCodersData(false); }}
-							class={`h-8 px-3 rounded-[6px] border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+							class={`state-layer h-8 px-3 rounded-[8px] border text-sm font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
 								vibeMoroccoOnly
-									? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-									: 'bg-surface-2 border-border text-text-2 hover:text-text-1'
+									? 'bg-secondary-container border-transparent text-on-secondary-container'
+									: 'border-outline-variant text-on-surface-variant'
 							}`}
 						>
 							<CheckCircle2 class="h-3.5 w-3.5" />
@@ -1304,10 +1304,10 @@
 						<button
 							type="button"
 							onclick={() => { vibeFreshOnly = !vibeFreshOnly; loadVibeCodersData(false); }}
-							class={`h-8 px-3 rounded-[6px] border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+							class={`state-layer h-8 px-3 rounded-[8px] border text-sm font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
 								vibeFreshOnly
-									? 'bg-brand-500/16 border-brand-500/40 text-brand-300'
-									: 'bg-surface-2 border-border text-text-2 hover:text-text-1'
+									? 'bg-secondary-container border-transparent text-on-secondary-container'
+									: 'border-outline-variant text-on-surface-variant'
 							}`}
 						>
 							<Sparkles class="h-3.5 w-3.5" />
@@ -1318,28 +1318,28 @@
 					<!-- Clickable Trending Vibe Tools Strip -->
 					{#if vibeStats.topTools && vibeStats.topTools.length > 0}
 						<div class="flex items-center gap-1.5 flex-wrap pt-1 border-t border-border/60">
-							<span class="text-[10px] font-mono uppercase tracking-wider text-text-3 mr-1">
+							<span class="text-[11px] text-text-3 mr-1">
 								Vibe Stack:
 							</span>
 							{#each vibeStats.topTools as toolItem (toolItem.name)}
 								<button
 									type="button"
 									onclick={() => toggleVibeTool(toolItem.name)}
-									class={`h-6 px-2 rounded-[4px] border text-[11px] font-mono inline-flex items-center gap-1 transition-colors cursor-pointer ${
+									class={`h-6 px-2 rounded-full border text-[11px] inline-flex items-center gap-1 transition-colors cursor-pointer ${
 										vibeToolFilter === toolItem.name
-											? 'bg-teal-500/22 border-teal-400 text-teal-200 font-semibold'
+											? 'bg-secondary-container border-transparent text-on-secondary-container'
 											: 'bg-surface-2/80 border-border text-text-2 hover:border-teal-400/45 hover:text-teal-300'
 									}`}
 								>
 									<span>{toolItem.name}</span>
-									<span class="text-[10px] text-text-3">{toolItem.count}</span>
+									<span class="text-xs text-on-surface-variant">{toolItem.count}</span>
 								</button>
 							{/each}
 							{#if vibeToolFilter}
 								<button
 									type="button"
 									onclick={() => toggleVibeTool(vibeToolFilter)}
-									class="h-6 px-2 rounded-[4px] text-[11px] font-mono text-teal-300 hover:underline cursor-pointer"
+									class="h-6 px-2 rounded-full text-[11px] text-teal-300 hover:underline cursor-pointer"
 								>
 									Clear ×
 								</button>
@@ -1356,7 +1356,7 @@
 						{/each}
 					</div>
 				{:else if vibeJobs.length > 0}
-					<div class="space-y-2.5">
+					<div class="space-y-3">
 						{#each vibeJobs as job, idx (`${job.id}-${idx}`)}
 							<JobCard
 								{job}
@@ -1367,9 +1367,9 @@
 						{/each}
 					</div>
 				{:else}
-					<div class="rounded-[10px] border border-border bg-surface-1 p-12 text-center space-y-3">
+					<div class="rounded-[16px] bg-surface-container p-12 text-center space-y-3">
 						<Wand2 class="h-8 w-8 text-teal-400/70 mx-auto" />
-						<h3 class="text-sm font-semibold text-text-1">No Vibe Coder listings match this filter</h3>
+						<h3 class="text-base font-medium text-on-surface">No Vibe Coder listings match this filter</h3>
 						<p class="text-xs text-text-3 max-w-sm mx-auto">
 							Try resetting the stack tool filter or switching back to "All Vibe" to browse all live AI-native builder roles & freelance gigs.
 						</p>
@@ -1384,7 +1384,7 @@
 								vibeFreshOnly = false;
 								loadVibeCodersData(false);
 							}}
-							class="h-8 px-3 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-1 text-xs font-medium cursor-pointer"
+							class="h-8 px-3 rounded-full border border-border bg-surface-2 hover:bg-surface-3 text-text-1 text-xs font-medium cursor-pointer"
 						>
 							Show All Vibe Coder Roles
 						</button>
@@ -1410,7 +1410,7 @@
 		<!-- TAB 4: CV & MATCH PROFILE -->
 		{:else if currentTab === 'cv-profile'}
 			<div class="space-y-5">
-				<div class="rounded-[10px] border border-border bg-surface-1 p-5 sm:p-6 flex items-start justify-between gap-4 flex-wrap">
+				<div class="rounded-[16px] bg-surface-container p-5 sm:p-6 flex items-start justify-between gap-4 flex-wrap">
 					<div class="space-y-1">
 						<h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-text-1">Engineering Match DNA & CV Profile</h1>
 						<p class="text-xs text-text-2">
@@ -1421,7 +1421,7 @@
 					<button
 						type="button"
 						onclick={() => (isUploadModalOpen = true)}
-						class="h-9 px-4 rounded-[7px] bg-brand-500 hover:bg-brand-400 text-[#0B0B0C] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors shadow-sm cursor-pointer"
+						class="h-9 px-4 rounded-full bg-brand-500 hover:bg-brand-400 text-[#0B0B0C] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors shadow-sm cursor-pointer"
 					>
 						<UploadCloud class="h-4 w-4" />
 						<span>Upload & Replace CV</span>
@@ -1430,41 +1430,41 @@
 
 				<!-- Profile Readiness Strip -->
 				<div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-					<div class="rounded-[10px] border border-border bg-surface-2 px-4 py-3.5 space-y-1">
-						<span class="font-mono text-[10.5px] text-text-3 block">Candidate</span>
-						<div class="text-sm font-semibold text-text-1 truncate">{currentUser?.fullName || profile?.fullName || 'Guest Profile'}</div>
-						<div class="text-[11px] font-mono text-text-2 truncate">{profile?.targetTitle || 'Full-Stack & AI Engineer'}</div>
+					<div class="rounded-[16px] bg-surface-container px-4 py-3.5 space-y-1">
+						<span class="text-xs text-text-3 block">Candidate</span>
+						<div class="text-base font-medium text-on-surface truncate">{currentUser?.fullName || profile?.fullName || 'Guest Profile'}</div>
+						<div class="text-[11px] text-text-2 truncate">{profile?.targetTitle || 'Full-Stack & AI Engineer'}</div>
 					</div>
-					<div class="rounded-[10px] border border-border bg-surface-2 px-4 py-3.5 space-y-1">
-						<span class="font-mono text-[10.5px] text-text-3 block">Indexed Skills</span>
+					<div class="rounded-[16px] bg-surface-container px-4 py-3.5 space-y-1">
+						<span class="text-xs text-text-3 block">Indexed Skills</span>
 						<div class="flex items-center gap-2">
-							<span class="text-xl font-mono font-semibold text-text-1 num">{userSkills.length}</span>
-							<span class={`rounded-[4px] px-1.5 py-0.5 text-[10.5px] font-mono whitespace-nowrap ${userSkills.length >= 6 ? 'bg-emerald-500/14 text-emerald-400' : 'bg-brand-500/16 text-brand-300'}`}>
+							<span class="text-xl font-semibold text-text-1 num">{userSkills.length}</span>
+							<span class={`rounded-[8px] px-1.5 py-0.5 text-xs whitespace-nowrap ${userSkills.length >= 6 ? 'bg-emerald-500/14 text-emerald-400' : 'bg-brand-500/16 text-brand-300'}`}>
 								{userSkills.length >= 6 ? 'Matcher Ready' : 'Upload PDF'}
 							</span>
 						</div>
 					</div>
-					<div class="rounded-[10px] border border-border bg-surface-2 px-4 py-3.5 space-y-1">
-						<span class="font-mono text-[10.5px] text-text-3 block">Strict ATS Mode</span>
+					<div class="rounded-[16px] bg-surface-container px-4 py-3.5 space-y-1">
+						<span class="text-xs text-text-3 block">Strict ATS Mode</span>
 						<div class="flex items-center gap-2">
 							<span class="text-sm font-semibold text-emerald-400">Zero-Hallucination</span>
-							<span class="rounded-[4px] bg-surface-3 px-1.5 py-0.5 text-[10.5px] font-mono text-text-2 whitespace-nowrap">Active</span>
+							<span class="rounded-[8px] bg-surface-3 px-1.5 py-0.5 text-xs text-text-2 whitespace-nowrap">Active</span>
 						</div>
 					</div>
 				</div>
 
 				<!-- Extracted Skills Matrix -->
-				<div class="rounded-[10px] border border-border bg-surface-1 p-5 space-y-3">
-					<h2 class="text-xs font-semibold uppercase tracking-wider text-text-2">
+				<div class="rounded-[16px] bg-surface-container p-5 space-y-3">
+					<h2 class="text-xs font-semibold text-text-2">
 						Extracted Technical Skills ({userSkills.length})
 					</h2>
 					<div class="flex items-center gap-1.5 flex-wrap">
 						{#each userSkills as skill}
-							<span class="rounded-[5px] bg-surface-2 border border-border px-2.5 py-1 text-xs font-mono text-text-1">
+							<span class="rounded-[8px] bg-surface-2 border border-border px-2.5 py-1 text-xs text-text-1">
 								{skill}
 							</span>
 						{:else}
-							<div class="py-6 text-center text-xs text-text-3 font-mono w-full">
+							<div class="py-6 text-center text-xs text-text-3 w-full">
 								No skills extracted yet. Upload your PDF resume to calibrate the matching radar.
 							</div>
 						{/each}
@@ -1474,15 +1474,15 @@
 				<!-- Structured Experience & Education -->
 				{#if profile?.structuredCv}
 					<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-						<div class="rounded-[10px] border border-border bg-surface-1 p-5 space-y-3">
-							<h2 class="text-xs font-semibold uppercase tracking-wider text-text-2">
+						<div class="rounded-[16px] bg-surface-container p-5 space-y-3">
+							<h2 class="text-xs font-semibold text-text-2">
 								Verified Experience
 							</h2>
 							{#each structuredExperience as exp}
 								<div class="border-b border-border/50 pb-2.5 space-y-1 text-xs">
 									<div class="flex items-center justify-between font-semibold text-text-1">
 										<span>{exp.title}</span>
-										<span class="text-[11px] font-mono text-text-3 font-normal">{exp.startDate || ''} – {exp.endDate || 'Present'}</span>
+										<span class="text-[11px] text-text-3 font-normal">{exp.startDate || ''} – {exp.endDate || 'Present'}</span>
 									</div>
 									<span class="text-[11px] text-brand-400 block">{exp.company}</span>
 								</div>
@@ -1491,15 +1491,15 @@
 							{/each}
 						</div>
 
-						<div class="rounded-[10px] border border-border bg-surface-1 p-5 space-y-3">
-							<h2 class="text-xs font-semibold uppercase tracking-wider text-text-2">
+						<div class="rounded-[16px] bg-surface-container p-5 space-y-3">
+							<h2 class="text-xs font-semibold text-text-2">
 								Education & Certifications
 							</h2>
 							{#each (profile.structuredCv.education || []) as edu}
 								<div class="border-b border-border/50 pb-2.5 space-y-0.5 text-xs">
 									<div class="flex items-center justify-between font-semibold text-text-1">
 										<span>{edu.degree}</span>
-										<span class="text-[11px] font-mono text-text-3 font-normal">{edu.year || ''}</span>
+										<span class="text-[11px] text-text-3 font-normal">{edu.year || ''}</span>
 									</div>
 									<span class="text-[11px] text-text-2 block">{edu.institution}</span>
 								</div>
@@ -1509,9 +1509,9 @@
 						</div>
 					</div>
 				{:else}
-					<div class="rounded-[10px] border border-dashed border-border-strong bg-surface-1/60 p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+					<div class="rounded-[16px] border border-dashed border-border-strong bg-surface-1/60 p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
 						<div class="space-y-1">
-							<h2 class="text-sm font-semibold text-text-1">Unlock Structured Experience, Projects & 1-Click Tailored PDFs</h2>
+							<h2 class="text-base font-medium text-on-surface">Unlock Structured Experience, Projects & 1-Click Tailored PDFs</h2>
 							<p class="text-xs text-text-2 max-w-xl leading-relaxed">
 								Upload your PDF resume once so JobRadar extracts your exact timeline, projects, and education for zero-hallucination Tailored CV Studio exports and Deep Scan email pitches.
 							</p>
@@ -1519,7 +1519,7 @@
 						<button
 							type="button"
 							onclick={() => (isUploadModalOpen = true)}
-							class="h-8.5 px-3.5 rounded-[7px] border border-brand-500/40 bg-brand-500/12 hover:bg-brand-500/20 text-brand-300 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+							class="h-8.5 px-3.5 rounded-full border border-brand-500/40 bg-brand-500/12 hover:bg-brand-500/20 text-brand-300 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
 						>
 							<UploadCloud class="h-3.5 w-3.5" />
 							<span>Parse PDF Resume</span>
@@ -1601,6 +1601,7 @@
 		job={selectedJobForDrawer}
 		isSaved={selectedJobForDrawer ? savedJobIds.has(selectedJobForDrawer.id) : false}
 		isAuthenticated={!!currentUser}
+		showMatchScore={hasCvProfile}
 		onClose={() => (selectedJobForDrawer = null)}
 		onSave={handleSaveJob}
 		onOpenCvStudio={handleOpenCvStudio}
