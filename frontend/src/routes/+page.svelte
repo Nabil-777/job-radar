@@ -1266,7 +1266,7 @@
 								}`}
 							>
 								<span>{pill.label}</span>
-								<span class={`rounded px-1 text-[11px] ${vibeTrack === pill.id ? 'bg-black/20 text-[#0B0B0C]' : 'bg-surface-1 text-text-3'}`}>
+								<span class={`rounded px-1 text-[11px] ${vibeTrack === pill.id ? 'bg-on-secondary-container/15 text-on-secondary-container' : 'bg-surface-1 text-text-3'}`}>
 									{pill.count}
 								</span>
 							</button>
