@@ -172,6 +172,37 @@ async function runApplyAgent(userId, { force = false } = {}) {
   });
 }
 
+/** Calendar day in Morocco, so "already ran today" matches the user's morning. */
+function casablancaDay(date = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(date);
+}
+
+/**
+ * Run the agent for every enabled user who has not had a run today, oldest run first.
+ * Stops starting new users once startBeforeMs has passed, so a serverless call
+ * (Vercel: 60 s) ends cleanly; users left over are picked up first next time.
+ */
+async function runDueApplyAgents({ startBeforeMs = Infinity, now = Date.now } = {}) {
+  const started = now();
+  const today = casablancaDay(new Date(started));
+  const due = db.prepare(`
+    SELECT user_id, last_run_at FROM apply_agent_settings
+    WHERE enabled = 1 ORDER BY COALESCE(last_run_at, '') ASC
+  `).all().filter(r => !r.last_run_at || casablancaDay(new Date(r.last_run_at)) !== today);
+
+  const results = [];
+  for (const { user_id: userId } of due) {
+    if (now() - started >= startBeforeMs) break;
+    try {
+      results.push({ userId, ...(await runApplyAgent(userId)) });
+    } catch (err) {
+      logger.warn({ userId, err: err.message }, '[Apply Agent] user run failed');
+      results.push({ userId, ok: false, reason: 'ERROR' });
+    }
+  }
+  return { due: due.length, processed: results.length, remaining: due.length - results.length, results };
+}
+
 module.exports = {
   DEFAULT_SETTINGS,
   MAX_DAILY_LIMIT,
@@ -182,5 +213,7 @@ module.exports = {
   saveSettings,
   getUserProfile,
   pickCandidateJobs,
-  runApplyAgent
+  runApplyAgent,
+  runDueApplyAgents,
+  casablancaDay
 };

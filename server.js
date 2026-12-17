@@ -39,6 +39,7 @@ const aiRoutes = require('./src/routes/ai.routes');
 const freelanceRoutes = require('./src/routes/freelance.routes');
 const adminRoutes = require('./src/routes/admin.routes');
 const applyQueueRoutes = require('./src/routes/applyQueue.routes');
+const cronRoutes = require('./src/routes/cron.routes');
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -171,6 +172,7 @@ app.use('/api/cover-letter', aiRoutes); // Backwards compatibility
 app.use('/api/freelance', freelanceRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/apply-queue', applyQueueRoutes);
+app.use('/api/cron', cronRoutes);
 
 // Health Check Route
 app.get('/api/health', (req, res) => {

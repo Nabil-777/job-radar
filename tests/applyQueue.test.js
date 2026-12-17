@@ -170,3 +170,48 @@ describe('Apply Queue API', () => {
     assert.equal((await request(app).get('/api/apply-queue?status=all').set(owner.auth)).body.items.length, 2);
   });
 });
+
+describe('Apply Agent daily run (Vercel Cron)', () => {
+  const { runDueApplyAgents, casablancaDay } = require('../src/services/applyAgentService');
+
+  it('runs only enabled users who have not had a run today in Morocco, oldest first', async () => {
+    db.prepare('DELETE FROM apply_agent_settings').run();
+    const yesterday = new Date(Date.now() - 2 * 86400000).toISOString();
+    const ins = db.prepare('INSERT INTO apply_agent_settings (user_id, enabled, min_score, daily_limit, last_run_at) VALUES (?, ?, 70, 5, ?)');
+    ins.run('due-old', 1, yesterday);
+    ins.run('due-never', 1, null);
+    ins.run('done-today', 1, new Date().toISOString());
+    ins.run('switched-off', 0, null);
+
+    const res = await runDueApplyAgents();
+    assert.equal(res.due, 2);
+    assert.deepEqual(res.results.map(r => r.userId), ['due-never', 'due-old']);
+    assert.ok(res.results.every(r => r.reason === 'NO_CV'));
+    assert.match(casablancaDay(new Date('2026-12-17T23:30:00Z')), /^2026-12-1[78]$/);
+  });
+
+  it('stops starting new users once the time budget is spent', async () => {
+    db.prepare('DELETE FROM apply_agent_settings').run();
+    for (const id of ['b1', 'b2', 'b3']) db.prepare('INSERT INTO apply_agent_settings (user_id, enabled) VALUES (?, 1)').run(id);
+    let t = 0;
+    const res = await runDueApplyAgents({ startBeforeMs: 10, now: () => (t += 6) });
+    assert.equal(res.processed, 1);
+    assert.equal(res.remaining, 2);
+  });
+
+  it('keeps the cron endpoint closed without the right secret', async () => {
+    delete process.env.CRON_SECRET;
+    assert.equal((await request(app).get('/api/cron/apply-agent')).status, 503);
+    process.env.CRON_SECRET = 'test-cron-secret-0123456789';
+    try {
+      assert.equal((await request(app).get('/api/cron/apply-agent')).status, 401);
+      assert.equal((await request(app).get('/api/cron/apply-agent').set('Authorization', 'Bearer wrong-secret-0123456789')).status, 401);
+      db.prepare('DELETE FROM apply_agent_settings').run();
+      const ok = await request(app).get('/api/cron/apply-agent').set('Authorization', 'Bearer test-cron-secret-0123456789');
+      assert.equal(ok.status, 200);
+      assert.deepEqual([ok.body.due, ok.body.processed, ok.body.prepared], [0, 0, 0]);
+    } finally {
+      delete process.env.CRON_SECRET;
+    }
+  });
+});

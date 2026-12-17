@@ -1,6 +1,5 @@
 const cron = require('node-cron');
-const { db } = require('../db/database');
-const { runApplyAgent } = require('../services/applyAgentService');
+const { runDueApplyAgents } = require('../services/applyAgentService');
 const { logger } = require('../utils/logger');
 
 let applyAgentTask = null;
@@ -15,14 +14,11 @@ function startApplyAgentCron() {
   logger.info(`[Apply Agent Cron] Armed with schedule "${schedule}" (Africa/Casablanca).`);
 
   applyAgentTask = cron.schedule(schedule, async () => {
-    const users = db.prepare('SELECT user_id FROM apply_agent_settings WHERE enabled = 1').all();
-    for (const { user_id: userId } of users) {
-      try {
-        const res = await runApplyAgent(userId);
-        logger.info({ userId, ...res }, '[Apply Agent Cron] user done');
-      } catch (err) {
-        logger.warn({ userId, err: err.message }, '[Apply Agent Cron] user run failed');
-      }
+    try {
+      const res = await runDueApplyAgents();
+      logger.info({ due: res.due, processed: res.processed }, '[Apply Agent Cron] run finished');
+    } catch (err) {
+      logger.error({ err: err.message }, '[Apply Agent Cron] tick failed');
     }
   }, { timezone: 'Africa/Casablanca' });
 }

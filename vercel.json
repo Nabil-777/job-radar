@@ -19,5 +19,11 @@
       "source": "/(.*)",
       "destination": "/index.html"
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/apply-agent",
+      "schedule": "0 6 * * *"
+    }
   ]
 }
