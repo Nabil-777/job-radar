@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>JobRadar AutoFill AI</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot"></span>
+      <div>
+        <div class="title">JobRadar AutoFill AI</div>
+        <div class="sub">Personal Vault &bull; FR/EN Smart Form Filler</div>
+      </div>
+    </div>
+    <span class="badge">v1.1</span>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="fill">Fill Form</button>
+    <button class="tab" data-tab="profile">My Data</button>
+    <button class="tab" data-tab="ai">AI Key</button>
+  </nav>
+
+  <!-- TAB 1: FILL -->
+  <section id="tab-fill" class="panel active">
+    <div class="row">
+      <label class="lbl" for="langSelect">Form Language</label>
+      <select id="langSelect" class="input compact">
+        <option value="auto">Auto-detect (FR / EN)</option>
+        <option value="fr">Français</option>
+        <option value="en">English</option>
+      </select>
+    </div>
+
+    <div class="row">
+      <label class="lbl" for="cvSelect">Auto-Upload CV</label>
+      <select id="cvSelect" class="input compact">
+        <option value="auto">Auto (EN / FR PDF)</option>
+        <option value="en">CV EN (Nabil_A.pdf)</option>
+        <option value="fr">CV FR (Nabil_FR.pdf)</option>
+        <option value="custom">Custom Uploaded CV</option>
+        <option value="off">Off (Manual Upload)</option>
+      </select>
+    </div>
+
+    <button id="btnSmartFill" class="btn primary">⚡ Smart Fill + Upload CV</button>
+    <div class="grid2" style="margin-bottom: 10px;">
+      <button id="btnAttachCv" class="btn secondary" style="margin-bottom: 0;">📎 Upload CV Only</button>
+      <button id="btnAiFill" class="btn secondary" style="margin-bottom: 0;">✨ AI Open Qs</button>
+    </div>
+
+    <div class="divider">Quick Copy (for File Upload & Links)</div>
+    <div class="grid2">
+      <button id="btnCopyCvEn" class="btn ghost">📄 Copy CV EN Path</button>
+      <button id="btnCopyCvFr" class="btn ghost">📄 Copy CV FR Path</button>
+      <button id="btnCopyPortfolio" class="btn ghost">🌐 Copy Portfolio</button>
+      <button id="btnCopyGithub" class="btn ghost">💻 Copy GitHub</button>
+    </div>
+
+    <div id="statusBox" class="status hidden"></div>
+    <ul id="filledList" class="filled-list"></ul>
+    <p class="safety-note">Safety: Never clicks Submit or bypasses CAPTCHAs. Always review highlighted fields before submitting.</p>
+  </section>
+
+  <!-- TAB 2: PROFILE VAULT -->
+  <section id="tab-profile" class="panel">
+    <div class="form-scroll">
+      <label class="lbl">Full Name<input id="p_fullName" class="input" /></label>
+      <div class="grid2">
+        <label class="lbl">First Name<input id="p_firstName" class="input" /></label>
+        <label class="lbl">Last Name<input id="p_lastName" class="input" /></label>
+      </div>
+      <div class="grid2">
+        <label class="lbl">Email<input id="p_email" class="input" /></label>
+        <label class="lbl">Phone<input id="p_phone" class="input" /></label>
+      </div>
+      <div class="grid2">
+        <label class="lbl">DOB (DD/MM/YYYY)<input id="p_dateOfBirth" class="input" /></label>
+        <label class="lbl">City<input id="p_city" class="input" /></label>
+      </div>
+      <label class="lbl">Portfolio URL<input id="p_portfolio" class="input" /></label>
+      <label class="lbl">GitHub URL<input id="p_github" class="input" /></label>
+      <label class="lbl">LinkedIn URL<input id="p_linkedin" class="input" /></label>
+      <label class="lbl">University / School<input id="p_school" class="input" /></label>
+      <label class="lbl">Degree (FR)<input id="p_degreeFr" class="input" /></label>
+      <label class="lbl">Skills<textarea id="p_skills" class="input area" rows="3"></textarea></label>
+      <label class="lbl">CV Path (EN)<input id="p_cvPathEn" class="input" /></label>
+      <label class="lbl">CV Path (FR)<input id="p_cvPathFr" class="input" /></label>
+      <label class="lbl">Upload Custom CV PDF (saved in extension)
+        <input id="customCvFile" type="file" accept="application/pdf,.pdf" class="input" />
+      </label>
+      <div id="customCvInfo" class="hint" style="margin-bottom: 0;">Bundled: CV_Nabil_Baghoughi_EN.pdf &amp; FR.pdf ready.</div>
+    </div>
+    <div class="grid2 mt8">
+      <button id="btnSaveProfile" class="btn primary">Save Profile</button>
+      <button id="btnResetProfile" class="btn ghost">Reset Defaults</button>
+    </div>
+    <div id="profileStatus" class="status hidden"></div>
+  </section>
+
+  <!-- TAB 3: AI KEY (BYOK) -->
+  <section id="tab-ai" class="panel">
+    <p class="hint">Optional BYOK key stored locally in Chrome to answer custom open-ended screening questions accurately in FR or EN.</p>
+    <label class="lbl">Provider
+      <select id="aiProvider" class="input">
+        <option value="groq">Groq (Fast &amp; Free Tier — llama-3.3-70b)</option>
+        <option value="gemini">Google Gemini (gemini-2.5-flash)</option>
+        <option value="openai">OpenAI (gpt-4o-mini)</option>
+      </select>
+    </label>
+    <label class="lbl mt8">API Key
+      <input id="aiApiKey" type="password" class="input" placeholder="gsk_... / AIza... / sk-..." />
+    </label>
+    <label class="lbl mt8">Model (optional override)
+      <input id="aiModel" class="input" placeholder="Leave blank for default" />
+    </label>
+    <button id="btnSaveAi" class="btn primary mt8">Save AI Settings</button>
+    <div id="aiStatus" class="status hidden"></div>
+  </section>
+
+  <script src="profile.default.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
