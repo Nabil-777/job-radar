@@ -9,7 +9,7 @@ const { researchJobAndCompany } = require('../services/companyResearchService');
 const { searchRemoteMoroccoEntryJobs } = require('../services/remoteMoroccoService');
 const { fetchVibeCoderJobs } = require('../services/vibeCodersService');
 const { logger } = require('../utils/logger');
-const { optionalAuth } = require('../middleware/auth.middleware');
+const { optionalAuth, authRequired, adminRequired } = require('../middleware/auth.middleware');
 
 const router = express.Router();
 router.use(optionalAuth);
@@ -351,7 +351,8 @@ router.get('/remote-morocco', async (req, res) => {
 });
 
 // GET /api/jobs/vibe-coders (Dedicated Vibe Coder / AI-Native Builder / AI Agents / n8n Automation / No-Code MVP jobs & freelance gigs)
-router.get('/vibe-coders', async (req, res) => {
+// Vibe Coders Hub is admin-only
+router.get('/vibe-coders', authRequired, adminRequired, async (req, res) => {
   try {
     const {
       track = 'all',

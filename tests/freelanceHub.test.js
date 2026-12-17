@@ -45,6 +45,7 @@ describe('Freelance Intelligence & Copilot Hub (Unit + Integration)', () => {
 
   let authToken = '';
   let userId = '';
+  let regularToken = '';
 
   before(async () => {
     const res = await request(app)
@@ -57,6 +58,18 @@ describe('Freelance Intelligence & Copilot Hub (Unit + Integration)', () => {
     assert.equal(res.status, 201);
     authToken = res.body.token;
     userId = res.body.user.id;
+    // Freelance Hub is admin-only: promote the main test user
+    db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(userId);
+
+    const regular = await request(app)
+      .post('/api/auth/signup')
+      .send({
+        email: `freelance_regular_${Date.now()}@example.com`,
+        password: 'Password123!',
+        fullName: 'Regular User'
+      });
+    assert.equal(regular.status, 201);
+    regularToken = regular.body.token;
   });
 
   after(() => {
@@ -248,6 +261,15 @@ describe('Freelance Intelligence & Copilot Hub (Unit + Integration)', () => {
     // 1. Auth guard
     const unauth = await request(app).get('/api/freelance/accounts');
     assert.equal(unauth.status, 401);
+
+    // 1b. Admin-only guard: signed-in non-admins are refused on every route, including /radar
+    for (const path of ['/api/freelance/accounts', '/api/freelance/radar', '/api/freelance/playbook']) {
+      const forbidden = await request(app).get(path).set('Authorization', `Bearer ${regularToken}`);
+      assert.equal(forbidden.status, 403, path);
+      assert.equal(forbidden.body.code, 'ADMIN_REQUIRED');
+    }
+    const unauthRadar = await request(app).get('/api/freelance/radar');
+    assert.equal(unauthRadar.status, 401);
 
     // 2. Connect Upwork & Freelancer (test mode skipVerify)
     const connUpwork = await request(app)

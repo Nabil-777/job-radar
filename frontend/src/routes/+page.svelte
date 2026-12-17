@@ -317,7 +317,20 @@
 		isAccountModalOpen = true;
 	}
 
+	// Vibe Coders and Freelance Hub are admin-only (the API enforces it too)
+	const isAdmin = $derived(currentUser?.role === 'admin');
+	const ADMIN_ONLY_TABS: ActiveTab[] = ['vibe-coders', 'freelance', 'admin'];
+
+	// Leave an admin-only tab when signing out or switching to a non-admin account
+	$effect(() => {
+		if (!isAdmin && ADMIN_ONLY_TABS.includes(currentTab)) currentTab = 'radar';
+	});
+
 	function switchTab(tab: ActiveTab) {
+		if ((tab === 'vibe-coders' || tab === 'freelance') && !isAdmin) {
+			toast.error('Administrator privileges required.');
+			return;
+		}
 		if (tab === 'tracker') {
 			requireAuth('Sign in or create a free account to access your private Application Kanban Tracker.', () => {
 				currentTab = 'tracker';
@@ -482,8 +495,12 @@
 		{ id: 'more', label: 'More', icon: LayoutGrid }
 	] as const;
 	const moreSheetItems = $derived([
-		{ id: 'vibe-coders' as ActiveTab, label: 'Vibe Coders', icon: Wand2, hint: 'AI builders' },
-		{ id: 'freelance' as ActiveTab, label: 'Freelance Hub', icon: Briefcase, hint: 'Gigs' },
+		...(currentUser?.role === 'admin'
+			? [
+					{ id: 'vibe-coders' as ActiveTab, label: 'Vibe Coders', icon: Wand2, hint: 'Admin' },
+					{ id: 'freelance' as ActiveTab, label: 'Freelance Hub', icon: Briefcase, hint: 'Admin' }
+				]
+			: []),
 		{ id: 'cv-profile' as ActiveTab, label: 'CV & Match DNA', icon: FileText, hint: currentUser ? '' : 'Sign in' },
 		...(currentUser?.role === 'admin' ? [{ id: 'admin' as ActiveTab, label: 'Admin', icon: ShieldCheck, hint: '' }] : [])
 	]);
@@ -654,6 +671,7 @@
 					</span>
 				</button>
 
+				{#if isAdmin}
 				<button
 					type="button"
 					onclick={() => switchTab('vibe-coders')}
@@ -683,6 +701,7 @@
 						PRO
 					</span>
 				</button>
+				{/if}
 			</div>
 
 			<!-- WORKSPACE NAV GROUP -->
@@ -1203,7 +1222,7 @@
 			</div>
 
 		<!-- TAB 2.6: VIBE CODERS (AI-NATIVE BUILDERS, AGENTS, N8N AUTOMATION & NO-CODE MVPS) -->
-		{:else if currentTab === 'vibe-coders'}
+		{:else if currentTab === 'vibe-coders' && isAdmin}
 			<div class="space-y-4">
 				<!-- Intro Banner (Carbon & Teal Accent) -->
 				<div class="rounded-[28px] bg-surface-container-low p-4 sm:p-6 flex items-start justify-between gap-4 flex-wrap">
@@ -1393,7 +1412,7 @@
 			</div>
 
 		<!-- TAB 2.5: FREELANCE INTELLIGENCE & COPILOT HUB -->
-		{:else if currentTab === 'freelance'}
+		{:else if currentTab === 'freelance' && isAdmin}
 			<FreelanceHub
 				isAuthenticated={Boolean(currentUser)}
 				onRequireAuth={(reason, mode = 'login') => openAuthModal(mode, reason)}

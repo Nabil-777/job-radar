@@ -2,6 +2,7 @@ const { describe, it, beforeEach, after } = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 const app = require('../server');
+const { db } = require('../src/db/database');
 const {
   classifyVibeCoderOpportunity,
   fetchVibeCoderJobs,
@@ -219,8 +220,31 @@ describe('Vibe Coders Hub (Classifier, Multi-Feed Aggregator & API Route)', () =
     assert.equal(n8nFiltered.jobs.length, 1);
     assert.equal(n8nFiltered.jobs[0].vibeTrack, 'automation');
 
+    // Vibe Coders Hub is admin-only: anonymous → 401, regular user → 403, admin → 200
+    const anon = await request(app).get('/api/jobs/vibe-coders');
+    assert.equal(anon.status, 401);
+
+    const stamp = Date.now();
+    const regular = await request(app)
+      .post('/api/auth/signup')
+      .send({ email: `vibe_regular_${stamp}@example.com`, password: 'Password123!', fullName: 'Regular User' });
+    assert.equal(regular.status, 201);
+    const forbidden = await request(app)
+      .get('/api/jobs/vibe-coders')
+      .set('Authorization', `Bearer ${regular.body.token}`);
+    assert.equal(forbidden.status, 403);
+    assert.equal(forbidden.body.code, 'ADMIN_REQUIRED');
+
+    const admin = await request(app)
+      .post('/api/auth/signup')
+      .send({ email: `vibe_admin_${stamp}@example.com`, password: 'Password123!', fullName: 'Admin User' });
+    assert.equal(admin.status, 201);
+    db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(admin.body.user.id);
+
     // Now verify GET /api/jobs/vibe-coders serves cleanly from the warm cache
-    const routeRes = await request(app).get('/api/jobs/vibe-coders?moroccoOnly=true&track=ai-coding');
+    const routeRes = await request(app)
+      .get('/api/jobs/vibe-coders?moroccoOnly=true&track=ai-coding')
+      .set('Authorization', `Bearer ${admin.body.token}`);
     assert.equal(routeRes.status, 200);
     assert.equal(routeRes.body.success, true);
     assert.ok(Array.isArray(routeRes.body.jobs));

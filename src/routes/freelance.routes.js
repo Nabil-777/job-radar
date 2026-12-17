@@ -2,7 +2,7 @@ const express = require('express');
 const crypto = require('crypto');
 const { z } = require('zod');
 const { db } = require('../db/database');
-const { authRequired, optionalAuth } = require('../middleware/auth.middleware');
+const { authRequired, adminRequired } = require('../middleware/auth.middleware');
 const { encryptSecret, decryptSecret, maskSecret } = require('../utils/secretCrypto');
 const {
   verifyFreelancerOAuth,
@@ -20,6 +20,9 @@ const { sendTestFreelanceAlert, isValidDiscordWebhook } = require('../services/n
 const { runFreelanceSniperScanForUser } = require('../jobs/freelanceAlertCron');
 
 const router = express.Router();
+
+// Freelance Hub is admin-only: every /api/freelance route requires an admin session
+router.use(authRequired, adminRequired);
 
 const PLATFORMS = ['upwork', 'fiverr', 'freelancer', 'codeur', 'malt', 'comeup'];
 const ALL_LEAD_PLATFORMS = ['upwork', 'fiverr', 'freelancer', 'codeur', 'malt', 'comeup', 'github_bounty', 'hn_freelance', 'remote_contract'];
@@ -65,7 +68,7 @@ function serializeAccountRow(row) {
 }
 
 // GET /api/freelance/radar (Unified Multi-Platform High-Win-Chance Opportunity Hunter)
-router.get('/radar', optionalAuth, async (req, res) => {
+router.get('/radar', async (req, res) => {
   try {
     const userId = req.user?.id || 'default';
     const profile = resolveProfile(userId);

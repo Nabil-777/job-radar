@@ -129,11 +129,18 @@ async function runFreelanceSniperScanForUser(userId, { dryRun = false, httpClien
 function startFreelanceAlertCron() {
   if (freelanceCronTask) return;
   const schedule = process.env.FREELANCE_CRON_SCHEDULE || '*/5 * * * *';
-  logger.info(`[Freelance Sniper Cron] Armed with schedule "${schedule}" (active only for users with alerts enabled).`);
+  logger.info(`[Freelance Sniper Cron] Armed with schedule "${schedule}" (active only for admins with alerts enabled).`);
 
   freelanceCronTask = cron.schedule(schedule, async () => {
     try {
-      const enabledUsers = db.prepare('SELECT user_id FROM freelance_alert_settings WHERE enabled = 1').all();
+      // Freelance Hub is admin-only, so only admins with alerts enabled are scanned
+      const enabledUsers = db
+        .prepare(
+          `SELECT s.user_id FROM freelance_alert_settings s
+           JOIN users u ON u.id = s.user_id
+           WHERE s.enabled = 1 AND u.role = 'admin'`
+        )
+        .all();
       if (!enabledUsers.length) return;
 
       for (const row of enabledUsers) {
