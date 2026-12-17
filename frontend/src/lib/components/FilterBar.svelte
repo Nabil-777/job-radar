@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Search, RotateCw, ChevronDown } from 'lucide-svelte';
+	import { Search, Check, ChevronDown, X } from 'lucide-svelte';
 
 	interface Props {
 		searchQuery: string;
@@ -17,7 +17,8 @@
 		onContractChange: (c: string) => void;
 		onDateChange: (date: string) => void;
 		onFreshToggle: (fresh: boolean) => void;
-		onSync: () => void;
+		/** Kept for API compatibility; the sweep action lives in the top app bar. */
+		onSync?: () => void;
 	}
 
 	let {
@@ -29,19 +30,15 @@
 		totalCount,
 		internCount,
 		juniorCount,
-		isSyncing,
-		providerCount = 23,
 		onSearchChange,
 		onDomainChange,
 		onContractChange,
 		onDateChange,
-		onFreshToggle,
-		onSync
+		onFreshToggle
 	}: Props = $props();
 
 	const DOMAINS = [
-		{ id: 'all', label: 'All Domains' },
-		{ id: 'fullstack', label: 'Fullstack' },
+		{ id: 'fullstack', label: 'Full-stack' },
 		{ id: 'frontend', label: 'Frontend' },
 		{ id: 'backend', label: 'Backend' },
 		{ id: 'ai', label: 'AI & Data' },
@@ -51,15 +48,14 @@
 	];
 
 	const CONTRACTS = [
-		{ id: 'all', label: 'All Contracts' },
-		{ id: 'stage', label: 'Stage / PFE (Internship)' },
-		{ id: 'entry', label: 'Junior / Entry Level' },
+		{ id: 'stage', label: 'Stage / PFE' },
+		{ id: 'entry', label: 'Junior' },
 		{ id: 'cdi', label: 'CDI' },
-		{ id: 'freelance', label: 'Freelance / B2B' }
+		{ id: 'freelance', label: 'Freelance' }
 	];
 
 	const DATES = [
-		{ id: 'all', label: 'Any Date' },
+		{ id: 'all', label: 'Any date' },
 		{ id: '1', label: 'Last 24 hours' },
 		{ id: '3', label: 'Last 3 days' },
 		{ id: '7', label: 'Last 7 days' },
@@ -67,109 +63,108 @@
 		{ id: '30', label: 'Last 30 days' }
 	];
 
-	const selectClass =
-		'h-9 appearance-none rounded-[6px] border border-border bg-surface-1 hover:border-border-strong pl-2.5 pr-7 text-xs text-text-1 focus:border-brand-500 focus:outline-none cursor-pointer transition-colors leading-none';
+	// M3 filter chip: 32px, 8px corners, outlined when off, secondary-container + check when on
+	function chipClass(selected: boolean) {
+		return `state-layer h-8 rounded-[8px] px-3 inline-flex items-center gap-1.5 text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+			selected
+				? 'bg-secondary-container text-on-secondary-container border border-transparent pl-2'
+				: 'border border-outline-variant text-on-surface-variant'
+		}`;
+	}
+
+	const toggleDomain = (id: string) => onDomainChange(selectedDomain === id ? 'all' : id);
+	const toggleContract = (id: string) => onContractChange(selectedContract === id ? 'all' : id);
+
+	const hasFilters = $derived(
+		selectedDomain !== 'all' || selectedContract !== 'all' || selectedDate !== 'all' || isFreshOnly || searchQuery !== ''
+	);
+
+	function clearAll() {
+		onSearchChange('');
+		onDomainChange('all');
+		onContractChange('all');
+		onDateChange('all');
+		onFreshToggle(false);
+	}
 </script>
 
 <div class="space-y-3">
-	<!-- Top Bar: Search Input + Sweep Button -->
-	<div class="flex items-center gap-2.5 sm:gap-3">
-		<div class="relative flex-1">
-			<Search class="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-text-3 pointer-events-none" />
-			<input
-				type="text"
-				aria-label="Search roles, tech stack, company, or city"
-				value={searchQuery}
-				oninput={(e) => onSearchChange((e.target as HTMLInputElement).value)}
-				placeholder="Search titles, tech stack (Next.js, Python, Docker), company, or city..."
-				class="h-9.5 w-full rounded-[6px] border border-border bg-surface-1 pl-10 pr-4 text-sm text-text-1 placeholder:text-text-3 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 transition-colors"
-			/>
-		</div>
-
-		<button
-			type="button"
-			onclick={onSync}
-			disabled={isSyncing}
-			class="h-9.5 px-3.5 rounded-[6px] border border-border bg-surface-1 hover:bg-surface-2 hover:border-border-strong text-text-1 text-xs font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
-			title={`Autonomous radar scan across ${providerCount} active providers`}
-			aria-label="Sync Radar"
-		>
-			<RotateCw class={`h-3.5 w-3.5 text-brand-400 shrink-0 ${isSyncing ? 'animate-spin' : ''}`} />
-			<span class="hidden sm:inline">{isSyncing ? 'Scanning...' : 'Sync Radar'}</span>
-		</button>
-	</div>
-
-	<!-- Bottom Bar: Unified Filter Dropdowns + Freshness Pill + Stats -->
-	<div class="flex items-center justify-between gap-3 flex-wrap text-xs">
-		<div class="flex items-center gap-2 flex-wrap">
-			<!-- Domain Dropdown -->
-			<div class="relative inline-flex items-center">
-				<select
-					aria-label="Filter by domain"
-					value={selectedDomain}
-					onchange={(e) => onDomainChange((e.target as HTMLSelectElement).value)}
-					class={selectClass}
-				>
-					{#each DOMAINS as domain}
-						<option value={domain.id}>{domain.label}</option>
-					{/each}
-				</select>
-				<ChevronDown class="pointer-events-none absolute right-2 h-3.5 w-3.5 text-text-3" />
-			</div>
-
-			<!-- Contract Dropdown -->
-			<div class="relative inline-flex items-center">
-				<select
-					aria-label="Filter by contract type"
-					value={selectedContract}
-					onchange={(e) => onContractChange((e.target as HTMLSelectElement).value)}
-					class={selectClass}
-				>
-					{#each CONTRACTS as contract}
-						<option value={contract.id}>{contract.label}</option>
-					{/each}
-				</select>
-				<ChevronDown class="pointer-events-none absolute right-2 h-3.5 w-3.5 text-text-3" />
-			</div>
-
-			<!-- Date Posted Dropdown -->
-			<div class="relative inline-flex items-center">
-				<select
-					aria-label="Filter by date posted"
-					value={selectedDate}
-					onchange={(e) => onDateChange((e.target as HTMLSelectElement).value)}
-					class={selectClass}
-				>
-					{#each DATES as date}
-						<option value={date.id}>{date.label}</option>
-					{/each}
-				</select>
-				<ChevronDown class="pointer-events-none absolute right-2 h-3.5 w-3.5 text-text-3" />
-			</div>
-
-			<!-- Freshness Only Pill -->
+	<!-- M3 search bar -->
+	<div class="relative">
+		<Search class="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-on-surface-variant pointer-events-none" />
+		<input
+			type="search"
+			aria-label="Search roles, tech stack, company, or city"
+			value={searchQuery}
+			oninput={(e) => onSearchChange((e.target as HTMLInputElement).value)}
+			placeholder="Search jobs, skills, companies, cities…"
+			class="h-14 w-full rounded-full bg-surface-container-high pl-12 pr-12 text-base text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary transition-shadow"
+		/>
+		{#if searchQuery}
 			<button
 				type="button"
-				onclick={() => onFreshToggle(!isFreshOnly)}
-				aria-pressed={isFreshOnly}
-				class={`h-9 px-3 rounded-[6px] border inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
-					isFreshOnly
-						? 'bg-emerald-500/12 border-emerald-500/35 text-emerald-400 font-medium'
-						: 'bg-surface-1 border-border text-text-2 hover:bg-surface-2 hover:border-border-strong'
-				}`}
+				onclick={() => onSearchChange('')}
+				class="state-layer absolute right-2 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full inline-flex items-center justify-center text-on-surface-variant cursor-pointer"
+				aria-label="Clear search"
 			>
-				<span class={`h-2 w-2 rounded-full shrink-0 ${isFreshOnly ? 'bg-emerald-400 animate-pulse' : 'bg-text-3'}`}></span>
-				<span>Fresh Only (≤ 30d)</span>
+				<X class="h-5 w-5" />
 			</button>
-		</div>
+		{/if}
+	</div>
 
-		<!-- Feed Stats -->
-		<div class="flex items-center gap-2 font-mono text-[11px] text-text-3 shrink-0">
-			<span>Found <strong class="text-text-1 num">{totalCount}</strong> roles</span>
-			<span>•</span>
-			<span class="text-emerald-400"><strong class="num">{internCount}</strong> Stages/PFE</span>
-			<span>•</span>
-			<span class="text-brand-400"><strong class="num">{juniorCount}</strong> Junior</span>
+	<!-- Contract + freshness + date -->
+	<div class="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Contract and date filters">
+		{#each CONTRACTS as c}
+			<button type="button" class={chipClass(selectedContract === c.id)} aria-pressed={selectedContract === c.id} onclick={() => toggleContract(c.id)}>
+				{#if selectedContract === c.id}<Check class="h-4 w-4" />{/if}
+				{c.label}
+			</button>
+		{/each}
+
+		<button type="button" class={chipClass(isFreshOnly)} aria-pressed={isFreshOnly} onclick={() => onFreshToggle(!isFreshOnly)}>
+			{#if isFreshOnly}<Check class="h-4 w-4" />{/if}
+			Fresh (≤ 30d)
+		</button>
+
+		<!-- Date: a chip-styled native select keeps keyboard + mobile pickers -->
+		<div class="relative inline-flex items-center shrink-0">
+			<select
+				aria-label="Filter by date posted"
+				value={selectedDate}
+				onchange={(e) => onDateChange((e.target as HTMLSelectElement).value)}
+				class={`${chipClass(selectedDate !== 'all')} appearance-none pr-8 ${selectedDate !== 'all' ? 'pl-3' : ''}`}
+			>
+				{#each DATES as d}
+					<option value={d.id}>{d.label}</option>
+				{/each}
+			</select>
+			<ChevronDown class="pointer-events-none absolute right-2.5 h-4 w-4 text-on-surface-variant" />
 		</div>
+	</div>
+
+	<!-- Domain -->
+	<div class="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Domain filters">
+		{#each DOMAINS as d}
+			<button type="button" class={chipClass(selectedDomain === d.id)} aria-pressed={selectedDomain === d.id} onclick={() => toggleDomain(d.id)}>
+				{#if selectedDomain === d.id}<Check class="h-4 w-4" />{/if}
+				{d.label}
+			</button>
+		{/each}
+	</div>
+
+	<!-- Result summary -->
+	<div class="flex items-center justify-between gap-3 flex-wrap pt-1">
+		<p class="text-sm text-on-surface-variant" aria-live="polite">
+			<strong class="text-on-surface num">{totalCount}</strong> roles
+			<span aria-hidden="true">·</span>
+			<span class="num">{internCount}</span> PFE
+			<span aria-hidden="true">·</span>
+			<span class="num">{juniorCount}</span> junior
+		</p>
+		{#if hasFilters}
+			<button type="button" onclick={clearAll} class="state-layer h-8 px-3 rounded-full text-sm font-medium text-primary cursor-pointer">
+				Clear filters
+			</button>
+		{/if}
 	</div>
 </div>

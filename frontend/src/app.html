@@ -1,10 +1,20 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
 	<head>
 		<meta charset="utf-8" />
 		<link rel="icon" href="%sveltekit.assets%/favicon.svg" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<meta name="theme-color" content="#0b0b0c" />
+		<meta name="theme-color" content="#fff8f4" media="(prefers-color-scheme: light)" />
+		<meta name="theme-color" content="#18120c" media="(prefers-color-scheme: dark)" />
+		<!-- Apply the saved theme before first paint (no flash). 'system' follows the OS. -->
+		<script>
+			(function () {
+				try {
+					var t = localStorage.getItem('jr-theme');
+					if (t === 'light' || t === 'dark') document.documentElement.classList.add(t);
+				} catch (e) {}
+			})();
+		</script>
 		<meta name="google-site-verification" content="HsPT5Jgu_weetFLxohxHjl8PO-BgJK_OwSRWPmSTjUw" />
 
 		<!-- Primary SEO Meta -->
@@ -114,13 +124,9 @@
 			}
 		</script>
 
-		<link rel="preconnect" href="https://fonts.googleapis.com" />
-		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-		<!-- Instrument Serif italic editorial accent from Google Fonts. Geist is self-hosted. -->
-		<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap" rel="stylesheet" />
 		%sveltekit.head%
 	</head>
-	<body data-sveltekit-preload-data="hover" class="bg-canvas text-text-1 antialiased selection:bg-brand-500/25 selection:text-brand-300 min-h-screen">
+	<body data-sveltekit-preload-data="hover" class="bg-canvas text-text-1 antialiased selection:bg-primary-container selection:text-on-primary-container min-h-screen">
 		<div style="display: contents">%sveltekit.body%</div>
 		<noscript>
 			<main style="max-width:860px;margin:40px auto;padding:24px;font-family:sans-serif;color:#e4e4e7;">

@@ -16,10 +16,10 @@
 </script>
 
 <QueryClientProvider client={queryClient}>
-	<div class="min-h-screen bg-canvas text-text-1 font-sans selection:bg-brand-500/25 selection:text-brand-300">
+	<div class="min-h-screen bg-canvas text-text-1 font-sans selection:bg-primary-container selection:text-on-primary-container">
 		{#if children}
 			{@render children()}
 		{/if}
 	</div>
-	<Toaster position="bottom-right" theme="dark" richColors />
+	<Toaster position="bottom-center" theme="system" richColors />
 </QueryClientProvider>

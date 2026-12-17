@@ -33,6 +33,7 @@
 	import AuthModal from '#lib/components/AuthModal.svelte';
 	import AccountModal from '#lib/components/AccountModal.svelte';
 	import AdminDashboard from '#lib/components/AdminDashboard.svelte';
+	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 
 	// Icons
 	import {
@@ -53,7 +54,8 @@
 		RefreshCw,
 		Sparkles,
 		CheckCircle2,
-		Wand2
+		Wand2,
+		LayoutGrid
 	} from 'lucide-svelte';
 
 	// Runes State
@@ -469,6 +471,23 @@
 
 	// Global Ctrl+K Command Search Reference
 	let cmdSearchInput = $state<HTMLInputElement | null>(null);
+
+	// M3 navigation bar (mobile): 4 destinations + "More" sheet for the rest
+	let isMoreSheetOpen = $state<boolean>(false);
+	const mobileNavItems = [
+		{ id: 'radar', label: 'Radar', icon: Radar },
+		{ id: 'morocco', label: 'Maroc', icon: Building2 },
+		{ id: 'remote-ma', label: 'Remote', icon: Globe },
+		{ id: 'tracker', label: 'Tracker', icon: Kanban },
+		{ id: 'more', label: 'More', icon: LayoutGrid }
+	] as const;
+	const moreSheetItems = $derived([
+		{ id: 'vibe-coders' as ActiveTab, label: 'Vibe Coders', icon: Wand2, hint: 'AI builders' },
+		{ id: 'freelance' as ActiveTab, label: 'Freelance Hub', icon: Briefcase, hint: 'Gigs' },
+		{ id: 'cv-profile' as ActiveTab, label: 'CV & Match DNA', icon: FileText, hint: currentUser ? '' : 'Sign in' },
+		...(currentUser?.role === 'admin' ? [{ id: 'admin' as ActiveTab, label: 'Admin', icon: ShieldCheck, hint: '' }] : [])
+	]);
+	const isMoreTabActive = $derived(['vibe-coders', 'freelance', 'cv-profile', 'admin'].includes(currentTab));
 	let activeBoardsCount = $state<number>(23);
 
 	const hasCvProfile = $derived(Boolean(currentUser && userSkills.length > 0));
@@ -577,7 +596,7 @@
 
 <div class="min-h-screen bg-canvas flex font-sans text-text-1">
 	<!-- LEFT PERSISTENT COMMAND RAIL (Desktop lg+) — Obsidian Precision v3 -->
-	<aside class="hidden lg:flex w-[244px] shrink-0 sticky top-0 h-screen flex-col justify-between bg-sidebar border-r border-border px-3.5 py-4.5 select-none">
+	<aside class="hidden lg:flex w-[288px] shrink-0 sticky top-0 h-screen flex-col justify-between bg-surface-container-low px-3 py-4 select-none">
 		<div class="space-y-6 overflow-y-auto">
 			<!-- JR Architectural Ligature Brand Lockup -->
 			<div class="px-1.5">
@@ -587,25 +606,21 @@
 			</div>
 
 			<!-- DISCOVER NAV GROUP -->
-			<div class="space-y-1">
-				<div class="px-2.5 pb-1 text-[10px] font-mono uppercase tracking-wider text-text-3">
+			<div class="space-y-0.5">
+				<div class="px-4 pt-2 pb-2 text-sm font-medium text-on-surface-variant">
 					Discover
 				</div>
 
 				<button
 					type="button"
 					onclick={() => switchTab('radar')}
-					class={`w-full h-9 px-2.5 rounded-[7px] text-[13px] font-medium flex items-center justify-between transition-colors cursor-pointer ${
-						currentTab === 'radar'
-							? 'bg-surface-3 text-text-1 border border-border'
-							: 'text-text-2 hover:text-text-1 hover:bg-surface-2/70 border border-transparent'
-					}`}
+					class={`state-layer w-full h-12 pl-4 pr-3 rounded-full text-sm font-medium flex items-center justify-between transition-colors cursor-pointer ${currentTab === 'radar' ? 'bg-secondary-container text-on-secondary-container font-semibold' : 'text-on-surface-variant'}`}
 				>
-					<span class="inline-flex items-center gap-2.5">
-						<Radar class={`h-4 w-4 ${currentTab === 'radar' ? 'text-brand-400' : 'text-text-3'}`} />
+					<span class="inline-flex items-center gap-3">
+						<Radar class="h-5 w-5" />
 						<span>Radar Feed</span>
 					</span>
-					<span class={`rounded-[4px] px-1.5 py-0.5 text-[10.5px] font-mono num ${currentTab === 'radar' ? 'bg-brand-500/18 text-brand-300' : 'bg-surface-2 text-text-3'}`}>
+					<span class="text-xs font-medium num">
 						{totalJobs}
 					</span>
 				</button>
@@ -613,17 +628,13 @@
 				<button
 					type="button"
 					onclick={() => switchTab('morocco')}
-					class={`w-full h-9 px-2.5 rounded-[7px] text-[13px] font-medium flex items-center justify-between transition-colors cursor-pointer ${
-						currentTab === 'morocco'
-							? 'bg-surface-3 text-text-1 border border-border'
-							: 'text-text-2 hover:text-text-1 hover:bg-surface-2/70 border border-transparent'
-					}`}
+					class={`state-layer w-full h-12 pl-4 pr-3 rounded-full text-sm font-medium flex items-center justify-between transition-colors cursor-pointer ${currentTab === 'morocco' ? 'bg-secondary-container text-on-secondary-container font-semibold' : 'text-on-surface-variant'}`}
 				>
-					<span class="inline-flex items-center gap-2.5">
-						<Building2 class={`h-4 w-4 ${currentTab === 'morocco' ? 'text-rose-400' : 'text-text-3'}`} />
+					<span class="inline-flex items-center gap-3">
+						<Building2 class="h-5 w-5" />
 						<span>Morocco Hub</span>
 					</span>
-					<span class={`rounded-[4px] px-1.5 py-0.5 text-[10.5px] font-mono ${currentTab === 'morocco' ? 'bg-rose-500/16 text-rose-300' : 'bg-surface-2 text-text-3'}`}>
+					<span class="text-xs font-medium">
 						MA
 					</span>
 				</button>
@@ -631,18 +642,14 @@
 				<button
 					type="button"
 					onclick={() => switchTab('remote-ma')}
-					class={`w-full h-9 px-2.5 rounded-[7px] text-[13px] font-medium flex items-center justify-between transition-colors cursor-pointer ${
-						currentTab === 'remote-ma'
-							? 'bg-surface-3 text-text-1 border border-border'
-							: 'text-text-2 hover:text-text-1 hover:bg-surface-2/70 border border-transparent'
-					}`}
+					class={`state-layer w-full h-12 pl-4 pr-3 rounded-full text-sm font-medium flex items-center justify-between transition-colors cursor-pointer ${currentTab === 'remote-ma' ? 'bg-secondary-container text-on-secondary-container font-semibold' : 'text-on-surface-variant'}`}
 					title="Entry-level IT & No-Degree Remote jobs accepting Morocco residents"
 				>
-					<span class="inline-flex items-center gap-2.5">
-						<Globe class={`h-4 w-4 ${currentTab === 'remote-ma' ? 'text-emerald-400' : 'text-text-3'}`} />
+					<span class="inline-flex items-center gap-3">
+						<Globe class="h-5 w-5" />
 						<span>Remote MA</span>
 					</span>
-					<span class={`rounded-[4px] px-1.5 py-0.5 text-[10.5px] font-mono num ${currentTab === 'remote-ma' ? 'bg-emerald-500/16 text-emerald-300' : 'bg-surface-2 text-text-3'}`}>
+					<span class="text-xs font-medium num">
 						{hasLoadedRemoteMa ? remoteMaStats.total : 'Entry'}
 					</span>
 				</button>
@@ -650,18 +657,14 @@
 				<button
 					type="button"
 					onclick={() => switchTab('vibe-coders')}
-					class={`w-full h-9 px-2.5 rounded-[7px] text-[13px] font-medium flex items-center justify-between transition-colors cursor-pointer ${
-						currentTab === 'vibe-coders'
-							? 'bg-surface-3 text-text-1 border border-border'
-							: 'text-text-2 hover:text-text-1 hover:bg-surface-2/70 border border-transparent'
-					}`}
+					class={`state-layer w-full h-12 pl-4 pr-3 rounded-full text-sm font-medium flex items-center justify-between transition-colors cursor-pointer ${currentTab === 'vibe-coders' ? 'bg-secondary-container text-on-secondary-container font-semibold' : 'text-on-surface-variant'}`}
 					title="Vibe Coders Hub: Cursor, Claude Code, Lovable, AI Agents, n8n Automation & No-Code MVPs"
 				>
-					<span class="inline-flex items-center gap-2.5">
-						<Wand2 class={`h-4 w-4 ${currentTab === 'vibe-coders' ? 'text-teal-400' : 'text-text-3'}`} />
+					<span class="inline-flex items-center gap-3">
+						<Wand2 class="h-5 w-5" />
 						<span>Vibe Coders</span>
 					</span>
-					<span class="rounded-[4px] bg-teal-500/16 px-1.5 py-0.5 text-[10.5px] font-mono num text-teal-300">
+					<span class="text-xs font-medium num">
 						{hasLoadedVibe ? vibeStats.total : 'AI'}
 					</span>
 				</button>
@@ -669,70 +672,58 @@
 				<button
 					type="button"
 					onclick={() => switchTab('freelance')}
-					class={`w-full h-9 px-2.5 rounded-[7px] text-[13px] font-medium flex items-center justify-between transition-colors cursor-pointer ${
-						currentTab === 'freelance'
-							? 'bg-surface-3 text-text-1 border border-border'
-							: 'text-text-2 hover:text-text-1 hover:bg-surface-2/70 border border-transparent'
-					}`}
+					class={`state-layer w-full h-12 pl-4 pr-3 rounded-full text-sm font-medium flex items-center justify-between transition-colors cursor-pointer ${currentTab === 'freelance' ? 'bg-secondary-container text-on-secondary-container font-semibold' : 'text-on-surface-variant'}`}
 					title="Freelance Sniper Radar, Official Freelancer.com API Bidding, Upwork/Fiverr/Malt Playbook & Telegram Alerts"
 				>
-					<span class="inline-flex items-center gap-2.5">
-						<Briefcase class={`h-4 w-4 ${currentTab === 'freelance' ? 'text-amber-400' : 'text-text-3'}`} />
+					<span class="inline-flex items-center gap-3">
+						<Briefcase class="h-5 w-5" />
 						<span>Freelance Hub</span>
 					</span>
-					<span class="rounded-[4px] bg-amber-500/16 px-1.5 py-0.5 text-[10px] font-mono text-amber-300">
+					<span class="text-xs font-medium">
 						PRO
 					</span>
 				</button>
 			</div>
 
 			<!-- WORKSPACE NAV GROUP -->
-			<div class="space-y-1">
-				<div class="px-2.5 pb-1 text-[10px] font-mono uppercase tracking-wider text-text-3">
+			<div class="space-y-0.5">
+				<div class="px-4 pt-2 pb-2 text-sm font-medium text-on-surface-variant">
 					Workspace
 				</div>
 
 				<button
 					type="button"
 					onclick={() => switchTab('tracker')}
-					class={`w-full h-9 px-2.5 rounded-[7px] text-[13px] font-medium flex items-center justify-between transition-colors cursor-pointer ${
-						currentTab === 'tracker'
-							? 'bg-surface-3 text-text-1 border border-border'
-							: 'text-text-2 hover:text-text-1 hover:bg-surface-2/70 border border-transparent'
-					}`}
+					class={`state-layer w-full h-12 pl-4 pr-3 rounded-full text-sm font-medium flex items-center justify-between transition-colors cursor-pointer ${currentTab === 'tracker' ? 'bg-secondary-container text-on-secondary-container font-semibold' : 'text-on-surface-variant'}`}
 				>
-					<span class="inline-flex items-center gap-2.5">
-						<Kanban class={`h-4 w-4 ${currentTab === 'tracker' ? 'text-brand-400' : 'text-text-3'}`} />
+					<span class="inline-flex items-center gap-3">
+						<Kanban class="h-5 w-5" />
 						<span>My Tracker</span>
 					</span>
 					{#if currentUser}
-						<span class="rounded-[4px] bg-surface-2 px-1.5 py-0.5 text-[10.5px] font-mono num text-text-2">
+						<span class="text-xs font-medium num">
 							{applications.length}
 						</span>
 					{:else}
-						<Lock class="h-3.5 w-3.5 text-text-3" />
+						<Lock class="h-4 w-4 opacity-70" />
 					{/if}
 				</button>
 
 				<button
 					type="button"
 					onclick={() => switchTab('cv-profile')}
-					class={`w-full h-9 px-2.5 rounded-[7px] text-[13px] font-medium flex items-center justify-between transition-colors cursor-pointer ${
-						currentTab === 'cv-profile'
-							? 'bg-surface-3 text-text-1 border border-border'
-							: 'text-text-2 hover:text-text-1 hover:bg-surface-2/70 border border-transparent'
-					}`}
+					class={`state-layer w-full h-12 pl-4 pr-3 rounded-full text-sm font-medium flex items-center justify-between transition-colors cursor-pointer ${currentTab === 'cv-profile' ? 'bg-secondary-container text-on-secondary-container font-semibold' : 'text-on-surface-variant'}`}
 				>
-					<span class="inline-flex items-center gap-2.5">
-						<FileText class={`h-4 w-4 ${currentTab === 'cv-profile' ? 'text-emerald-400' : 'text-text-3'}`} />
+					<span class="inline-flex items-center gap-3">
+						<FileText class="h-5 w-5" />
 						<span>CV & Match DNA</span>
 					</span>
 					{#if currentUser}
-						<span class="rounded-[4px] bg-emerald-500/14 px-1.5 py-0.5 text-[10.5px] font-mono num text-emerald-400">
+						<span class="text-xs font-medium num">
 							{avgMatchScore}%
 						</span>
 					{:else}
-						<Lock class="h-3.5 w-3.5 text-text-3" />
+						<Lock class="h-4 w-4 opacity-70" />
 					{/if}
 				</button>
 
@@ -740,17 +731,17 @@
 					<button
 						type="button"
 						onclick={() => switchTab('admin')}
-						class={`w-full h-9 px-2.5 rounded-[7px] text-[13px] font-medium flex items-center justify-between transition-colors cursor-pointer ${
+						class={`state-layer w-full h-12 pl-4 pr-3 rounded-full text-sm font-medium flex items-center justify-between transition-colors cursor-pointer ${
 							currentTab === 'admin'
-								? 'bg-amber-500/15 text-amber-200 border border-amber-500/35'
-								: 'text-amber-300/90 hover:text-amber-200 hover:bg-amber-500/10 border border-transparent'
+								? 'bg-tertiary-container text-on-tertiary-container font-semibold'
+								: 'text-on-surface-variant'
 						}`}
 					>
-						<span class="inline-flex items-center gap-2.5">
-							<ShieldCheck class="h-4 w-4 text-amber-400" />
+						<span class="inline-flex items-center gap-3">
+							<ShieldCheck class="h-5 w-5" />
 							<span>Admin Dashboard</span>
 						</span>
-						<span class="rounded-[4px] bg-amber-500/20 px-1.5 py-0.5 text-[9.5px] font-mono font-semibold text-amber-300 uppercase">
+						<span class="rounded-full bg-amber-500/20 px-2 py-0.5 text-xs font-medium font-semibold text-amber-300 uppercase">
 							ADM
 						</span>
 					</button>
@@ -759,26 +750,26 @@
 		</div>
 
 		<!-- BOTTOM PINNED PROFILE / MATCH DNA CARD -->
-		<div class="pt-3 border-t border-border/60">
+		<div class="pt-3">
 			{#if currentUser}
-				<div class="rounded-[10px] border border-border bg-surface-1 p-3 space-y-2.5">
+				<div class="rounded-[16px] bg-surface-container p-4 space-y-3">
 					<button
 						type="button"
 						onclick={() => openAccountModal('api-keys')}
 						class="w-full flex items-center gap-2.5 min-w-0 text-left group cursor-pointer"
 						title="API Keys, Security & Active Sessions"
 					>
-						<div class="h-8 w-8 rounded-full bg-brand-500/20 border border-brand-400/40 flex items-center justify-center text-[11px] font-mono font-semibold text-brand-300 shrink-0">
+						<div class="h-10 w-10 rounded-full bg-primary-container flex items-center justify-center text-sm font-semibold text-on-primary-container shrink-0">
 							{userInitials}
 						</div>
 						<div class="min-w-0 flex-1">
-							<div class="text-xs font-medium text-text-1 truncate group-hover:text-brand-300 transition-colors flex items-center gap-1.5">
+							<div class="text-sm font-medium text-on-surface truncate group-hover:text-primary transition-colors flex items-center gap-1.5">
 								<span class="truncate">{currentUser.fullName || currentUser.email.split('@')[0]}</span>
 								{#if currentUser.role === 'admin'}
-									<span class="rounded bg-amber-500/20 px-1 py-0.5 text-[9px] font-mono text-amber-300 shrink-0">ADMIN</span>
+									<span class="rounded-full bg-tertiary-container px-2 py-0.5 text-[11px] font-medium text-on-tertiary-container shrink-0">Admin</span>
 								{/if}
 							</div>
-							<div class="text-[10.5px] font-mono text-text-3 truncate">
+							<div class="text-xs text-on-surface-variant truncate">
 								{profile?.targetTitle || 'Full-Stack · MA'}
 							</div>
 						</div>
@@ -789,7 +780,7 @@
 						<button
 							type="button"
 							onclick={() => openAccountModal('api-keys')}
-							class={`h-7 rounded-[6px] border text-[10.5px] font-mono inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+							class={`state-layer h-9 rounded-full border text-xs font-medium inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
 								apiKeyStatus?.hasActiveAiProvider
 									? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/15'
 									: 'bg-amber-500/10 border-amber-500/30 text-amber-300 hover:bg-amber-500/20'
@@ -803,7 +794,7 @@
 						<button
 							type="button"
 							onclick={() => openAccountModal('security')}
-							class="h-7 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1 text-[10.5px] font-mono inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
+							class="state-layer h-9 rounded-full border border-border bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1 text-xs font-medium inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
 							title="Security & Active Sessions"
 							aria-label="Security & Sessions"
 						>
@@ -813,7 +804,7 @@
 						<button
 							type="button"
 							onclick={handleSignOut}
-							class="h-7 rounded-[6px] border border-border bg-surface-2 hover:bg-rose-500/12 hover:border-rose-500/30 text-text-2 hover:text-rose-300 text-[10.5px] font-mono inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
+							class="state-layer h-9 rounded-full border border-border bg-surface-2 hover:bg-rose-500/12 hover:border-rose-500/30 text-text-2 hover:text-rose-300 text-xs font-medium inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
 							title="Sign Out"
 							aria-label="Sign Out"
 						>
@@ -822,16 +813,16 @@
 						</button>
 					</div>
 
-					<div class="flex items-center justify-between text-[10.5px] font-mono pt-1.5 border-t border-border/60">
+					<div class="flex items-center justify-between text-xs font-medium pt-2 border-t border-outline-variant">
 						<span class="text-text-2">Match DNA</span>
 						<span class="text-emerald-400 num">{userSkills.length || 0} skills</span>
 					</div>
 				</div>
 			{:else}
-				<div class="rounded-[10px] border border-border bg-surface-1 p-3 space-y-2.5">
+				<div class="rounded-[16px] bg-surface-container p-4 space-y-3">
 					<div class="space-y-0.5">
-						<div class="text-xs font-medium text-text-1">Unlock AI Copilot</div>
-						<div class="text-[11px] text-text-3 leading-snug">
+						<div class="text-sm font-semibold text-on-surface">Unlock AI Copilot</div>
+						<div class="text-sm text-on-surface-variant leading-snug">
 							Sync your CV DNA, Pro Cold Email, Tracker & Freelance Sniper.
 						</div>
 					</div>
@@ -839,14 +830,14 @@
 						<button
 							type="button"
 							onclick={() => openAuthModal('login')}
-							class="h-7.5 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-1 text-xs font-medium cursor-pointer transition-colors"
+							class="state-layer h-10 rounded-full border border-outline text-primary text-sm font-medium cursor-pointer"
 						>
 							Sign In
 						</button>
 						<button
 							type="button"
 							onclick={() => openAuthModal('register')}
-							class="h-7.5 rounded-[6px] bg-brand-500 hover:bg-brand-600 text-white text-xs font-medium cursor-pointer transition-colors"
+							class="state-layer h-10 rounded-full bg-primary text-on-primary text-sm font-medium cursor-pointer"
 						>
 							Sign Up
 						</button>
@@ -858,30 +849,27 @@
 
 	<!-- RIGHT COLUMN: TOP COMMAND BAR + MAIN WORKSPACE -->
 	<div class="flex-1 min-w-0 flex flex-col">
-		<!-- Slim Sticky Top Command Bar (56px) -->
-		<header class="sticky top-0 z-30 border-b border-border bg-canvas/90 backdrop-blur-md">
-			<div class="h-14 px-4 sm:px-7 flex items-center justify-between gap-3">
-				<!-- Left: Mobile Logo + Breadcrumb + Live Status Pill -->
-				<div class="flex items-center gap-2.5 min-w-0">
+		<!-- M3 top app bar -->
+		<header class="sticky top-0 z-30 bg-surface/95 backdrop-blur-md">
+			<div class="h-16 px-2 sm:px-6 flex items-center justify-between gap-2">
+				<div class="flex items-center gap-2 min-w-0 pl-2 lg:pl-0">
 					<button type="button" onclick={() => switchTab('radar')} aria-label="Go to Radar Feed" class="lg:hidden cursor-pointer shrink-0">
-						<BrandLogo variant="mark" size={30} />
+						<BrandLogo variant="mark" size={32} />
 					</button>
-					<span class="text-[13px] font-medium text-text-1 truncate sm:hidden">
-						{mobileBreadcrumb}
-					</span>
-					<span class="hidden sm:inline text-[13px] font-medium text-text-1 truncate">
-						{activeBreadcrumb}
-					</span>
-					<span class="hidden md:inline-flex items-center gap-1.5 rounded-[5px] bg-emerald-500/12 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-mono text-emerald-400 shrink-0 whitespace-nowrap">
-						<span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-						<span>{activeStatusPill}</span>
+					<h2 class="text-lg sm:text-[22px] font-normal text-on-surface truncate">
+						<span class="sm:hidden">{mobileBreadcrumb}</span>
+						<span class="hidden sm:inline">{activeBreadcrumb}</span>
+					</h2>
+					<span class="hidden md:inline-flex items-center gap-1.5 rounded-[8px] bg-success-container px-2.5 h-7 text-xs font-medium text-on-success-container shrink-0 whitespace-nowrap">
+						<span class="h-1.5 w-1.5 rounded-full bg-current animate-pulse"></span>
+						{activeStatusPill}
 					</span>
 				</div>
 
-				<!-- Center: Global Ctrl+K Command Search Bar -->
-				<div class="hidden xl:flex items-center flex-1 max-w-[340px] mx-2">
+				<!-- Global search (Ctrl+K) -->
+				<div class="hidden xl:flex items-center flex-1 max-w-[380px] mx-2">
 					<div class="relative w-full">
-						<Search class="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-3 pointer-events-none" />
+						<Search class="absolute left-4 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-on-surface-variant pointer-events-none" />
 						<input
 							bind:this={cmdSearchInput}
 							type="text"
@@ -889,25 +877,26 @@
 							value={globalSearchValue}
 							oninput={(e) => handleGlobalSearchInput((e.target as HTMLInputElement).value)}
 							placeholder={globalSearchPlaceholder}
-							class="w-full h-8.5 rounded-[8px] border border-border bg-surface-2 pl-9 pr-16 text-xs text-text-1 placeholder:text-text-3 focus:border-brand-500 focus:outline-none transition-colors"
+							class="w-full h-11 rounded-full bg-surface-container-high pl-11 pr-16 text-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary"
 						/>
-						<kbd class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded-[4px] border border-border bg-surface-3 px-1.5 py-0.5 text-[10px] font-mono text-text-2">
-							Ctrl+K
+						<kbd class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-[6px] bg-surface-container-highest px-1.5 py-0.5 text-[11px] font-medium text-on-surface-variant">
+							Ctrl K
 						</kbd>
 					</div>
 				</div>
 
-				<!-- Right Command Actions -->
-				<div class="flex items-center gap-2 shrink-0">
+				<div class="flex items-center gap-1 sm:gap-2 shrink-0">
+					<ThemeToggle />
+
 					{#if currentTab !== 'cv-profile'}
 						<button
 							type="button"
 							onclick={handleOpenUploadCv}
-							class="h-8 px-2.5 sm:px-3 rounded-[7px] border border-border-strong bg-surface-2 hover:bg-surface-3 text-text-1 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
-							title="Upload PDF Resume to calibrate your Match DNA"
+							class="state-layer h-10 w-10 sm:w-auto sm:px-4 rounded-full sm:border sm:border-outline text-primary sm:text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+							title="Upload your PDF CV to get match scores"
 							aria-label="Upload CV"
 						>
-							<UploadCloud class="h-3.5 w-3.5 text-brand-400 shrink-0" />
+							<UploadCloud class="h-5 w-5 sm:h-4.5 sm:w-4.5 shrink-0" />
 							<span class="hidden sm:inline">Upload CV</span>
 						</button>
 					{/if}
@@ -917,41 +906,45 @@
 							type="button"
 							disabled={isLoadingVibe}
 							onclick={() => loadVibeCodersData(true)}
-							class="h-8 px-3 rounded-[7px] bg-teal-500 hover:bg-teal-400 text-[#0B0B0C] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+							class="state-layer h-10 px-4 rounded-full bg-primary text-on-primary text-sm font-medium inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+							aria-label="Refresh live feed"
 						>
-							<RefreshCw class={`h-3.5 w-3.5 ${isLoadingVibe ? 'animate-spin' : ''}`} />
-							<span>{isLoadingVibe ? 'Scanning...' : 'Refresh Live'}</span>
+							<RefreshCw class={`h-4.5 w-4.5 ${isLoadingVibe ? 'animate-spin' : ''}`} />
+							<span class="hidden sm:inline">{isLoadingVibe ? 'Scanning…' : 'Refresh'}</span>
 						</button>
 					{:else if currentTab === 'remote-ma'}
 						<button
 							type="button"
 							disabled={isLoadingRemoteMa}
 							onclick={() => loadRemoteMaData(true)}
-							class="h-8 px-3 rounded-[7px] bg-emerald-500 hover:bg-emerald-400 text-[#0B0B0C] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+							class="state-layer h-10 px-4 rounded-full bg-primary text-on-primary text-sm font-medium inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+							aria-label="Refresh live feed"
 						>
-							<RefreshCw class={`h-3.5 w-3.5 ${isLoadingRemoteMa ? 'animate-spin' : ''}`} />
-							<span>{isLoadingRemoteMa ? 'Scanning...' : 'Refresh Live'}</span>
+							<RefreshCw class={`h-4.5 w-4.5 ${isLoadingRemoteMa ? 'animate-spin' : ''}`} />
+							<span class="hidden sm:inline">{isLoadingRemoteMa ? 'Scanning…' : 'Refresh'}</span>
 						</button>
 					{:else}
 						<button
 							type="button"
 							disabled={isSyncingRadar}
 							onclick={handleSyncRadar}
-							class="h-8 px-3 rounded-[7px] bg-brand-500 hover:bg-brand-400 text-[#0B0B0C] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm disabled:opacity-50"
+							class="state-layer h-10 px-4 rounded-full bg-primary text-on-primary text-sm font-medium inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+							aria-label="Scan job boards for new offers"
 						>
-							<RefreshCw class={`h-3.5 w-3.5 ${isSyncingRadar ? 'animate-spin' : ''}`} />
-							<span>{isSyncingRadar ? 'Sweeping...' : 'Run Sweep'}</span>
+							<RefreshCw class={`h-4.5 w-4.5 ${isSyncingRadar ? 'animate-spin' : ''}`} />
+							<span class="hidden sm:inline">{isSyncingRadar ? 'Scanning…' : 'Scan now'}</span>
 						</button>
 					{/if}
 
-					<!-- Mobile Auth Button (<lg only, since Desktop has sidebar profile card) -->
+					<!-- Account (mobile/tablet; desktop has the drawer card) -->
 					<div class="flex lg:hidden items-center">
 						{#if currentUser}
 							<button
 								type="button"
 								onclick={() => (isAccountModalOpen = true)}
-								class="h-8 w-8 rounded-[7px] border border-border bg-surface-2 text-brand-300 text-[11px] font-mono font-semibold inline-flex items-center justify-center cursor-pointer"
+								class="h-10 w-10 rounded-full bg-primary-container text-on-primary-container text-sm font-semibold inline-flex items-center justify-center cursor-pointer"
 								title="Account"
+								aria-label="Account"
 							>
 								{userInitials}
 							</button>
@@ -959,140 +952,62 @@
 							<button
 								type="button"
 								onclick={() => openAuthModal('login')}
-								class="h-8 px-2.5 rounded-[7px] border border-border bg-surface-2 text-text-1 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+								class="state-layer h-10 w-10 rounded-full text-on-surface-variant inline-flex items-center justify-center cursor-pointer"
+								aria-label="Sign in"
+								title="Sign in"
 							>
-								<User class="h-3.5 w-3.5" />
-								<span>Sign In</span>
+								<User class="h-5 w-5" />
 							</button>
 						{/if}
 					</div>
 				</div>
 			</div>
-
-			<!-- Mobile & Tablet Navigation Bar (<lg) with scroll hint fade -->
-			<div class="relative lg:hidden border-t border-border bg-sidebar/80">
-				<nav aria-label="Primary mobile navigation" class="flex overflow-x-auto px-4 pr-10 py-1.5 gap-1.5 text-xs">
-					<button
-						type="button"
-						onclick={() => switchTab('radar')}
-						class={`px-2.5 py-1.5 rounded-[6px] text-xs shrink-0 whitespace-nowrap cursor-pointer ${currentTab === 'radar' ? 'bg-surface-3 text-text-1 font-medium border border-border' : 'text-text-2'}`}
-					>
-						Radar ({totalJobs})
-					</button>
-					<button
-						type="button"
-						onclick={() => switchTab('morocco')}
-						class={`px-2.5 py-1.5 rounded-[6px] text-xs shrink-0 whitespace-nowrap cursor-pointer ${currentTab === 'morocco' ? 'bg-surface-3 text-text-1 font-medium border border-border' : 'text-text-2'}`}
-					>
-						Morocco Hub
-					</button>
-					<button
-						type="button"
-						onclick={() => switchTab('remote-ma')}
-						class={`px-2.5 py-1.5 rounded-[6px] text-xs shrink-0 whitespace-nowrap cursor-pointer ${currentTab === 'remote-ma' ? 'bg-surface-3 text-emerald-400 font-medium border border-border' : 'text-text-2'}`}
-					>
-						Remote MA
-					</button>
-					<button
-						type="button"
-						onclick={() => switchTab('vibe-coders')}
-						class={`px-2.5 py-1.5 rounded-[6px] text-xs shrink-0 whitespace-nowrap cursor-pointer ${currentTab === 'vibe-coders' ? 'bg-surface-3 text-teal-300 font-medium border border-border' : 'text-text-2'}`}
-					>
-						Vibe Coders
-					</button>
-					<button
-						type="button"
-						onclick={() => switchTab('freelance')}
-						class={`px-2.5 py-1.5 rounded-[6px] text-xs shrink-0 whitespace-nowrap cursor-pointer ${currentTab === 'freelance' ? 'bg-surface-3 text-amber-300 font-medium border border-border' : 'text-text-2'}`}
-					>
-						Freelance PRO
-					</button>
-					<button
-						type="button"
-						onclick={() => switchTab('tracker')}
-						class={`px-2.5 py-1.5 rounded-[6px] text-xs shrink-0 whitespace-nowrap cursor-pointer ${currentTab === 'tracker' ? 'bg-surface-3 text-text-1 font-medium border border-border' : 'text-text-2'}`}
-					>
-						Tracker ({applications.length})
-					</button>
-					<button
-						type="button"
-						onclick={() => switchTab('cv-profile')}
-						class={`px-2.5 py-1.5 rounded-[6px] text-xs shrink-0 whitespace-nowrap cursor-pointer ${currentTab === 'cv-profile' ? 'bg-surface-3 text-text-1 font-medium border border-border' : 'text-text-2'}`}
-					>
-						CV DNA
-					</button>
-				</nav>
-				<div aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-sidebar to-transparent"></div>
-			</div>
 		</header>
 
 		<!-- Main Workspace Container -->
-		<main class="flex-1 max-w-[1200px] w-full mx-auto px-4 sm:px-7 py-6 space-y-5">
+		<main class="flex-1 max-w-[1200px] w-full mx-auto px-4 sm:px-6 pt-2 pb-28 lg:pb-10 space-y-6">
 			{#if currentTab === 'radar' || currentTab === 'morocco'}
-				<!-- Editorial Page Header (Obsidian Precision v3) -->
-				<div class="space-y-1.5">
-					<h1 class="text-2xl sm:text-[28px] font-semibold tracking-tighter text-text-1 font-sans flex items-baseline gap-2.5 flex-wrap">
-						<span>{currentTab === 'morocco' ? 'Morocco Tech Hub' : 'Opportunity Radar'}</span>
-						<em class="font-serif italic font-normal text-[28px] sm:text-[32px] text-brand-400 leading-none">
-							precision over noise.
-						</em>
+				<!-- Page header -->
+				<div class="space-y-2 pt-2">
+					<h1 class="text-[28px] sm:text-[36px] leading-tight font-normal text-on-surface">
+						{currentTab === 'morocco' ? 'Morocco Tech Hub' : 'Opportunity Radar'}
 					</h1>
-					<p class="max-w-2xl text-[13.5px] text-text-2 leading-relaxed">
-						Tracking Moroccan PFE internships, junior engineering roles, and verified Worldwide remote positions matched to your CV.
+					<p class="hidden sm:block max-w-2xl text-base text-on-surface-variant leading-relaxed">
+						Stages PFE, junior roles and remote jobs open to Morocco, from {activeBoardsCount} job boards, matched to your CV.
 					</p>
 				</div>
 
-				<!-- 4-Column Tabular MetricCard Strip -->
-				<div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-					<div class="rounded-[10px] border border-border bg-surface-2 px-4 py-3.5 space-y-1.5">
-						<span class="font-mono text-[10.5px] text-text-3 block">Indexed Roles</span>
-						<div class="flex items-center gap-2.5">
-							<span class="text-[22px] leading-none font-mono font-semibold text-text-1 num">{totalJobs}</span>
-							<span class="rounded-[4px] bg-emerald-500/14 px-1.5 py-0.5 text-[10.5px] font-mono text-emerald-400">
-								Live feed
-							</span>
-						</div>
+				<!-- Key numbers: compact on mobile so jobs stay above the fold -->
+				<div class="flex gap-2 sm:gap-3 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-4">
+					<div class="shrink-0 min-w-[132px] rounded-[16px] bg-surface-container px-4 py-3 sm:py-4">
+						<div class="text-xs sm:text-sm text-on-surface-variant">Jobs indexed</div>
+						<div class="mt-1 text-2xl sm:text-[28px] leading-none font-medium text-on-surface num">{totalJobs}</div>
 					</div>
 
-					<div class="rounded-[10px] border border-border bg-surface-2 px-4 py-3.5 space-y-1.5">
-						<span class="font-mono text-[10.5px] text-text-3 block">Average Match</span>
-						<div class="flex items-center gap-2 flex-wrap">
-							{#if avgMatchScore !== null}
-								<span class="text-[22px] leading-none font-mono font-semibold text-text-1 num">{avgMatchScore}%</span>
-								<span class="rounded-[4px] bg-brand-500/16 px-1.5 py-0.5 text-[10.5px] font-mono text-brand-300 whitespace-nowrap">
-									{avgMatchScore >= 75 ? 'Strong fit' : 'CV calibrated'}
-								</span>
-							{:else}
-								<span class="text-[22px] leading-none font-mono font-semibold text-text-3 num">—</span>
-								<button
-									type="button"
-									onclick={handleOpenUploadCv}
-									class="rounded-[4px] bg-brand-500/16 hover:bg-brand-500/25 px-1.5 py-0.5 text-[10.5px] font-mono text-brand-300 whitespace-nowrap cursor-pointer transition-colors"
-								>
-									Upload CV
-								</button>
-							{/if}
-						</div>
+					<div class="shrink-0 min-w-[132px] rounded-[16px] bg-surface-container px-4 py-3 sm:py-4">
+						<div class="text-xs sm:text-sm text-on-surface-variant">Average match</div>
+						{#if avgMatchScore !== null}
+							<div class="mt-1 text-2xl sm:text-[28px] leading-none font-medium text-on-surface num">{avgMatchScore}%</div>
+						{:else}
+							<button
+								type="button"
+								onclick={handleOpenUploadCv}
+								class="state-layer mt-1 -ml-1 h-8 px-2 rounded-full text-sm font-medium text-primary inline-flex items-center gap-1.5 cursor-pointer"
+							>
+								<UploadCloud class="h-4 w-4" />
+								Upload CV
+							</button>
+						{/if}
 					</div>
 
-					<div class="rounded-[10px] border border-border bg-surface-2 px-4 py-3.5 space-y-1.5">
-						<span class="font-mono text-[10.5px] text-text-3 block">Active Boards</span>
-						<div class="flex items-center gap-2">
-							<span class="text-[22px] leading-none font-mono font-semibold text-text-1 num">{activeBoardsCount}</span>
-							<span class="rounded-[4px] bg-emerald-500/14 px-1.5 py-0.5 text-[10.5px] font-mono text-emerald-400 whitespace-nowrap">
-								Verified
-							</span>
-						</div>
+					<div class="shrink-0 min-w-[132px] rounded-[16px] bg-surface-container px-4 py-3 sm:py-4">
+						<div class="text-xs sm:text-sm text-on-surface-variant">Job boards</div>
+						<div class="mt-1 text-2xl sm:text-[28px] leading-none font-medium text-on-surface num">{activeBoardsCount}</div>
 					</div>
 
-					<div class="rounded-[10px] border border-border bg-surface-2 px-4 py-3.5 space-y-1.5">
-						<span class="font-mono text-[10.5px] text-text-3 block">Pipeline Tracked</span>
-						<div class="flex items-center gap-2.5">
-							<span class="text-[22px] leading-none font-mono font-semibold text-text-1 num">{applications.length}</span>
-							<span class="rounded-[4px] bg-amber-500/16 px-1.5 py-0.5 text-[10.5px] font-mono text-amber-300">
-								Kanban
-							</span>
-						</div>
+					<div class="shrink-0 min-w-[132px] rounded-[16px] bg-surface-container px-4 py-3 sm:py-4">
+						<div class="text-xs sm:text-sm text-on-surface-variant">In your tracker</div>
+						<div class="mt-1 text-2xl sm:text-[28px] leading-none font-medium text-on-surface num">{applications.length}</div>
 					</div>
 				</div>
 			{/if}
@@ -1101,7 +1016,7 @@
 		{#if currentTab === 'radar' || currentTab === 'morocco'}
 			<div class="space-y-4">
 				<!-- Filter Bar -->
-				<div class="rounded-[8px] border border-border bg-surface-1/60 p-4">
+				<div>
 					<FilterBar
 						{searchQuery}
 						{selectedDomain}
@@ -1126,11 +1041,11 @@
 				{#if isLoadingJobs}
 					<div class="space-y-3">
 						{#each Array(4) as _}
-							<div class="h-28 rounded-[8px] border border-border bg-surface-1/40 animate-pulse"></div>
+							<div class="h-32 rounded-[16px] bg-surface-container-low animate-pulse"></div>
 						{/each}
 					</div>
 				{:else if displayedJobs.length > 0}
-					<div class="space-y-2.5">
+					<div class="space-y-3">
 						{#each displayedJobs as job (job.id)}
 							<JobCard
 								{job}
@@ -1142,9 +1057,9 @@
 						{/each}
 					</div>
 				{:else}
-					<div class="rounded-[8px] border border-border bg-surface-1 p-12 text-center space-y-3">
-						<Radar class="h-8 w-8 text-text-3 mx-auto" />
-						<h3 class="text-sm font-semibold text-text-1">No opportunities match current criteria</h3>
+					<div class="rounded-[28px] bg-surface-container-low p-12 text-center space-y-3">
+						<Radar class="h-10 w-10 text-on-surface-variant mx-auto" />
+						<h3 class="text-lg font-medium text-on-surface">No opportunities match current criteria</h3>
 						<p class="text-xs text-text-3 max-w-sm mx-auto">
 							Try adjusting your filters or date cutoff, or run an autonomous radar sweep to discover new roles.
 						</p>
@@ -1158,9 +1073,9 @@
 								isFreshOnly = false;
 								loadJobsData();
 							}}
-							class="h-8 px-3 rounded-[6px] border border-border bg-surface-2 hover:bg-surface-3 text-text-1 text-xs font-medium"
+							class="state-layer h-10 px-5 rounded-full bg-secondary-container text-on-secondary-container text-sm font-medium cursor-pointer"
 						>
-							Reset All Filters
+							Reset filters
 						</button>
 					</div>
 				{/if}
@@ -1250,7 +1165,7 @@
 				{#if isLoadingRemoteMa}
 					<div class="space-y-3">
 						{#each Array(4) as _}
-							<div class="h-28 rounded-[8px] border border-border bg-surface-1/40 animate-pulse"></div>
+							<div class="h-32 rounded-[16px] bg-surface-container-low animate-pulse"></div>
 						{/each}
 					</div>
 				{:else if remoteMaJobs.length > 0}
@@ -1437,7 +1352,7 @@
 				{#if isLoadingVibe}
 					<div class="space-y-3">
 						{#each Array(4) as _}
-							<div class="h-28 rounded-[8px] border border-border bg-surface-1/40 animate-pulse"></div>
+							<div class="h-32 rounded-[16px] bg-surface-container-low animate-pulse"></div>
 						{/each}
 					</div>
 				{:else if vibeJobs.length > 0}
@@ -1617,6 +1532,69 @@
 		{/if}
 		</main>
 	</div>
+
+	<!-- M3 navigation bar (mobile/tablet, < lg) -->
+	<nav
+		aria-label="Primary"
+		class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface-container pb-[env(safe-area-inset-bottom)]"
+	>
+		<div class="h-20 grid grid-cols-5">
+			{#each mobileNavItems as item (item.id)}
+				{@const active = item.id === 'more' ? isMoreTabActive || isMoreSheetOpen : currentTab === item.id}
+				<button
+					type="button"
+					onclick={() => (item.id === 'more' ? (isMoreSheetOpen = !isMoreSheetOpen) : (isMoreSheetOpen = false, switchTab(item.id as ActiveTab)))}
+					aria-current={active && item.id !== 'more' ? 'page' : undefined}
+					aria-expanded={item.id === 'more' ? isMoreSheetOpen : undefined}
+					class="group flex flex-col items-center justify-center gap-1 cursor-pointer"
+				>
+					<span
+						class={`state-layer h-8 w-16 rounded-full inline-flex items-center justify-center transition-colors duration-200 ${
+							active ? 'bg-secondary-container text-on-secondary-container' : 'text-on-surface-variant'
+						}`}
+					>
+						<item.icon class="h-5 w-5" />
+					</span>
+					<span class={`text-xs ${active ? 'font-semibold text-on-surface' : 'font-medium text-on-surface-variant'}`}>
+						{item.label}
+					</span>
+				</button>
+			{/each}
+		</div>
+	</nav>
+
+	<!-- "More" bottom sheet -->
+	{#if isMoreSheetOpen}
+		<button
+			type="button"
+			class="lg:hidden fixed inset-0 z-30 bg-black/40 cursor-default"
+			aria-label="Close menu"
+			onclick={() => (isMoreSheetOpen = false)}
+		></button>
+		<div
+			role="dialog"
+			aria-label="More sections"
+			class="lg:hidden fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 rounded-t-[28px] bg-surface-container-low px-3 pt-3 pb-4 elevation-2"
+		>
+			<div class="mx-auto mb-3 h-1 w-8 rounded-full bg-outline-variant" aria-hidden="true"></div>
+			{#each moreSheetItems as item (item.id)}
+				<button
+					type="button"
+					onclick={() => {
+						isMoreSheetOpen = false;
+						switchTab(item.id);
+					}}
+					class={`state-layer w-full h-14 px-4 rounded-full flex items-center gap-4 text-base cursor-pointer ${
+						currentTab === item.id ? 'bg-secondary-container text-on-secondary-container font-semibold' : 'text-on-surface'
+					}`}
+				>
+					<item.icon class="h-5 w-5 shrink-0" />
+					<span class="flex-1 text-left">{item.label}</span>
+					<span class="text-sm text-on-surface-variant">{item.hint}</span>
+				</button>
+			{/each}
+		</div>
+	{/if}
 
 	<!-- Slide-Over Job Detail Drawer -->
 	<JobDrawer
