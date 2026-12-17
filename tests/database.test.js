@@ -39,6 +39,8 @@ test('applications CRUD operations work seamlessly with Kanban stages', () => {
 });
 
 test('user_profile default record exists and preserves skills', () => {
+  // Fresh test DB: the default profile comes from the JSON seed migration the server runs at boot
+  require('../src/db/migrateJson').runMigration();
   const profile = db.prepare('SELECT * FROM user_profile WHERE id = ?').get('default');
   assert.ok(profile, 'Default user profile should exist');
   assert.ok(profile.skills_json, 'Profile should have skills JSON');

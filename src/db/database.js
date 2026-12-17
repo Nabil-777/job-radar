@@ -4,7 +4,12 @@ const fs = require('fs');
 
 const IS_VERCEL = process.env.VERCEL === '1';
 const DATA_DIR = IS_VERCEL ? '/tmp' : path.join(__dirname, '..', '..', 'data');
-const DB_PATH = process.env.DB_PATH || path.join(DATA_DIR, 'jobradar.db');
+// Tests never touch the real data/jobradar.db: without an explicit DB_PATH each test
+// process gets its own throwaway file (they create users, admins and jobs).
+const TEST_DB_PATH = process.env.NODE_ENV === 'test'
+  ? path.join(require('os').tmpdir(), `jobradar-test-${process.pid}.db`)
+  : null;
+const DB_PATH = process.env.DB_PATH || TEST_DB_PATH || path.join(DATA_DIR, 'jobradar.db');
 if (DB_PATH !== ':memory:') {
   const dir = path.dirname(DB_PATH);
   if (!fs.existsSync(dir)) {
@@ -396,6 +401,15 @@ function replaceDatabaseFromBuffer(buffer) {
   currentDb = openSqliteHandle();
   initSchema();
   return true;
+}
+
+if (TEST_DB_PATH && DB_PATH === TEST_DB_PATH) {
+  process.on('exit', () => {
+    try { db.close(); } catch (e) { /* already closed */ }
+    for (const f of [DB_PATH, `${DB_PATH}-wal`, `${DB_PATH}-shm`]) {
+      try { fs.unlinkSync(f); } catch (e) { /* not there */ }
+    }
+  });
 }
 
 module.exports = {
