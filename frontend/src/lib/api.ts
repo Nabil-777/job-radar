@@ -424,6 +424,11 @@ export async function uploadCvFile(file: File): Promise<{
 	success: boolean;
 	structuredCv?: StructuredCv;
 	skills?: string[];
+	title?: string;
+	targetTitle?: string;
+	hasSavedCvPdf?: boolean;
+	savedCvFilename?: string | null;
+	profile?: UserProfile | null;
 	message?: string;
 }> {
 	const formData = new FormData();

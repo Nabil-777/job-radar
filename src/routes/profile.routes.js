@@ -36,14 +36,17 @@ const profileSchema = z.object({
 router.get('/', (req, res) => {
   try {
     const userId = req.user?.id || 'default';
-    const row = db.prepare('SELECT * FROM user_profile WHERE user_id = ? OR id = ?').get(userId, userId);
+    const row = db
+      .prepare('SELECT * FROM user_profile WHERE user_id = ? OR id = ? ORDER BY updated_at DESC LIMIT 1')
+      .get(userId, userId);
 
     if (!row) {
       return res.json({
         success: true,
         profile: {
           fullName: req.user?.fullName || 'Candidate',
-          title: 'Software Developer',
+          title: '',
+          targetTitle: '',
           email: req.user?.email || '',
           phone: '',
           location: 'Morocco',
@@ -70,11 +73,14 @@ router.get('/', (req, res) => {
       } catch (e) {}
     }
 
+    const resolvedTitle = structuredCv?.basics?.headline || row.title || '';
+
     res.json({
       success: true,
       profile: {
         fullName: row.full_name || '',
-        title: row.title || '',
+        title: resolvedTitle,
+        targetTitle: resolvedTitle,
         email: row.email || req.user?.email || '',
         phone: row.phone || '',
         location: row.location || 'Morocco',
@@ -302,13 +308,19 @@ router.post('/upload-cv', upload.single('cv'), async (req, res) => {
       : null;
     const cvPdfFilename = cvPdfBase64 ? (req.file.originalname || 'CV.pdf') : null;
 
+    const existingRow = db
+      .prepare('SELECT id FROM user_profile WHERE user_id = ? OR id = ? ORDER BY updated_at DESC LIMIT 1')
+      .get(userId, userId);
+    const targetId = existingRow?.id || userId;
+    const newHeadline = (structuredCv.basics.headline || '').trim() || 'Software Engineer';
+
     db.prepare(`
       INSERT INTO user_profile (
         id, user_id, full_name, title, email, phone, location, linkedin_url, github_url, portfolio_url, skills_json, raw_cv_text, structured_cv_json, cv_pdf_base64, cv_pdf_filename, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         full_name = CASE WHEN excluded.full_name != 'Candidate Name' THEN excluded.full_name ELSE full_name END,
-        title = CASE WHEN excluded.title != 'Software Engineer' THEN excluded.title ELSE title END,
+        title = CASE WHEN excluded.title != '' THEN excluded.title ELSE title END,
         email = CASE WHEN excluded.email != '' THEN excluded.email ELSE email END,
         phone = CASE WHEN excluded.phone != '' THEN excluded.phone ELSE phone END,
         location = CASE WHEN excluded.location != '' THEN excluded.location ELSE location END,
@@ -322,10 +334,10 @@ router.post('/upload-cv', upload.single('cv'), async (req, res) => {
         cv_pdf_filename = COALESCE(excluded.cv_pdf_filename, cv_pdf_filename),
         updated_at = excluded.updated_at
     `).run(
-      userId,
+      targetId,
       userId,
       structuredCv.basics.fullName || 'Candidate Name',
-      structuredCv.basics.headline || 'Software Engineer',
+      newHeadline,
       structuredCv.basics.email || (req.user?.email || ''),
       structuredCv.basics.phone || '',
       structuredCv.basics.location || '',
@@ -340,8 +352,28 @@ router.post('/upload-cv', upload.single('cv'), async (req, res) => {
       now
     );
 
-    const updated = db.prepare('SELECT * FROM user_profile WHERE user_id = ? OR id = ?').get(userId, userId);
-    const safeUpdated = updated ? { ...updated, cv_pdf_base64: undefined, hasSavedCvPdf: Boolean(updated.cv_pdf_base64) } : null;
+    const updated = db.prepare('SELECT * FROM user_profile WHERE id = ?').get(targetId);
+    const resolvedTitle = structuredCv.basics.headline || updated?.title || newHeadline;
+    const safeUpdated = updated
+      ? {
+          id: updated.id,
+          fullName: updated.full_name || '',
+          title: resolvedTitle,
+          targetTitle: resolvedTitle,
+          email: updated.email || req.user?.email || '',
+          phone: updated.phone || '',
+          location: updated.location || 'Morocco',
+          linkedinUrl: updated.linkedin_url || '',
+          githubUrl: updated.github_url || '',
+          portfolioUrl: updated.portfolio_url || '',
+          skills: finalSkills,
+          skillsArray: finalSkills,
+          structuredCv,
+          hasSavedCvPdf: Boolean(updated.cv_pdf_base64),
+          savedCvFilename: updated.cv_pdf_filename || null,
+          updatedAt: updated.updated_at
+        }
+      : null;
 
     res.json({
       success: true,
@@ -349,6 +381,8 @@ router.post('/upload-cv', upload.single('cv'), async (req, res) => {
       structuredCv,
       skills: finalSkills,
       detectedSkills: finalSkills,
+      title: resolvedTitle,
+      targetTitle: resolvedTitle,
       hasSavedCvPdf: Boolean(updated?.cv_pdf_base64),
       savedCvFilename: updated?.cv_pdf_filename || null,
       profile: safeUpdated

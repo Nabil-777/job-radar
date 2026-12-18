@@ -31,11 +31,25 @@
 			const res = await uploadCvFile(file);
 			if (res.success) {
 				toast.success('CV parsed & skills extracted successfully!');
-				if (res.structuredCv) {
+				if (res.structuredCv || res.profile) {
+					const resolvedTitle =
+						res.structuredCv?.basics?.headline ||
+						res.title ||
+						res.targetTitle ||
+						res.profile?.title ||
+						profile?.title ||
+						'';
 					onProfileUpdated({
 						...profile,
+						...(res.profile || {}),
+						fullName: res.structuredCv?.basics?.fullName || res.profile?.fullName || profile?.fullName,
+						title: resolvedTitle,
+						targetTitle: resolvedTitle,
 						skills: res.skills || profile?.skills,
-						structuredCv: res.structuredCv
+						skillsArray: res.skills || profile?.skillsArray,
+						hasSavedCvPdf: res.hasSavedCvPdf ?? profile?.hasSavedCvPdf,
+						savedCvFilename: res.savedCvFilename ?? profile?.savedCvFilename,
+						structuredCv: res.structuredCv || profile?.structuredCv
 					});
 				}
 				onClose();

@@ -48,6 +48,19 @@
 	let discoveredMissingKeywords = $state<string[]>([]);
 	let boostMode = $state<'skills_and_projects' | 'skills_only'>('skills_and_projects');
 	let customKeywordInput = $state<string>('');
+	let appliedBoostSignature = $state<string>('');
+
+	const currentBoostSignature = $derived(
+		`${selectedBoostKeywords.map((k) => k.trim().toLowerCase()).sort().join('|')}::${boostMode}`
+	);
+	const isBoostAlreadyApplied = $derived(
+		selectedBoostKeywords.length > 0 && currentBoostSignature === appliedBoostSignature
+	);
+	const canAddCustomKeyword = $derived.by(() => {
+		const parts = customKeywordInput.split(',').map((s) => s.trim()).filter(Boolean);
+		if (parts.length === 0) return false;
+		return parts.some((p) => !selectedBoostKeywords.some((k) => k.toLowerCase() === p.toLowerCase()));
+	});
 
 	// Targeted Fitting Project Builder & Opportunity Fit Boost (Strict original facts ON by default)
 	let autoFitMode = $state<boolean>(false);
@@ -60,6 +73,21 @@
 	let draftProjTech = $state<string>('');
 	let draftProjBullets = $state<string>('');
 	let draftProjBuildTip = $state<string>('');
+
+	const isDraftProjectAlreadyApplied = $derived.by(() => {
+		const active = customProjects[0];
+		if (!active) return false;
+		return (
+			active.name.trim() === draftProjName.trim() &&
+			(active.technologies || []).join(', ').trim() === draftProjTech.trim() &&
+			(active.bullets || []).join('\n').trim() === draftProjBullets.trim()
+		);
+	});
+	const canApplyDraftProject = $derived(
+		draftProjName.trim().length >= 2 &&
+		draftProjBullets.trim().length >= 4 &&
+		!isDraftProjectAlreadyApplied
+	);
 
 	function toggleAutoFitMode(enable: boolean) {
 		if (autoFitMode === enable && !isGenerating) return;
@@ -447,6 +475,8 @@
 			if (activeAutoFit && Array.isArray(res.ats?.injectedKeywords) && res.ats.injectedKeywords.length > 0 && selectedBoostKeywords.length === 0) {
 				selectedBoostKeywords = [...res.ats.injectedKeywords];
 			}
+			const appliedList = selectedBoostKeywords.length > 0 ? selectedBoostKeywords : activeBoostKeywords;
+			appliedBoostSignature = `${appliedList.map((k) => k.trim().toLowerCase()).sort().join('|')}::${activeBoostMode}`;
 		} catch (err) {
 			console.error(err);
 			toast.error('Failed to generate tailored CV data');
@@ -465,6 +495,7 @@
 					selectedLang = detectJobLang(currentJob);
 					autoFitMode = true;
 					selectedBoostKeywords = [];
+					appliedBoostSignature = '';
 					discoveredMissingKeywords = [];
 					customKeywordInput = '';
 					customProjects = [];
@@ -999,9 +1030,10 @@
 											/>
 											<button
 												type="button"
+												disabled={!canAddCustomKeyword}
 												onclick={addCustomBoostKeyword}
-												class="h-7 px-2 rounded-full border border-border bg-surface-2 hover:bg-surface-3 text-text-1 text-[11px] inline-flex items-center justify-center cursor-pointer"
-												title="Add keyword to boost list"
+												class="h-7 px-2 rounded-full border border-border bg-surface-2 hover:bg-surface-3 text-text-1 text-[11px] inline-flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+												title={canAddCustomKeyword ? 'Add keyword to boost list' : 'Type a new keyword to add'}
 												aria-label="Add custom keyword"
 											>
 												<Plus class="h-3 w-3" />
@@ -1037,12 +1069,21 @@
 										{#if selectedBoostKeywords.length > 0}
 											<button
 												type="button"
-												disabled={isGenerating}
+												disabled={isGenerating || isBoostAlreadyApplied}
 												onclick={() => loadTailoredResume(true)}
-												class="w-full h-8 rounded-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+												class={`w-full h-8 rounded-full text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors shadow-sm ${
+													isBoostAlreadyApplied
+														? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 cursor-default'
+														: 'bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white cursor-pointer'
+												}`}
 											>
-												<Sparkles class="h-3.5 w-3.5 {isGenerating ? 'animate-spin' : ''}" />
-												<span>Weave {selectedBoostKeywords.length} Keyword{selectedBoostKeywords.length === 1 ? '' : 's'} into CV</span>
+												{#if isBoostAlreadyApplied}
+													<Check class="h-3.5 w-3.5" />
+													<span>{selectedBoostKeywords.length} Keyword{selectedBoostKeywords.length === 1 ? '' : 's'} Applied to CV</span>
+												{:else}
+													<Sparkles class="h-3.5 w-3.5 {isGenerating ? 'animate-spin' : ''}" />
+													<span>Weave {selectedBoostKeywords.length} Keyword{selectedBoostKeywords.length === 1 ? '' : 's'} into CV</span>
+												{/if}
 											</button>
 										{/if}
 									</div>
@@ -1122,11 +1163,15 @@
 
 												<button
 													type="button"
-													disabled={isGenerating}
+													disabled={isGenerating || !canApplyDraftProject}
 													onclick={applyDraftProjectToCv}
-													class="w-full h-7 rounded-full bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white text-[11px] font-medium transition-colors cursor-pointer"
+													class="w-full h-7 rounded-full bg-brand-500 hover:bg-brand-600 disabled:opacity-45 disabled:cursor-not-allowed text-white text-[11px] font-medium transition-colors cursor-pointer"
 												>
-													{customProjects.length > 0 ? 'Update Project on CV' : 'Add Project to CV'}
+													{#if isDraftProjectAlreadyApplied}
+														✓ Project Applied to CV
+													{:else}
+														{customProjects.length > 0 ? 'Update Project on CV' : 'Add Project to CV'}
+													{/if}
 												</button>
 											</div>
 										{/if}

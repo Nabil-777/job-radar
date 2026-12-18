@@ -53,13 +53,31 @@ export interface UserProfile {
 	id?: string;
 	email?: string;
 	fullName?: string;
-	skills?: string[];
+	title?: string;
+	location?: string;
+	skills?: string[] | string;
+	skillsArray?: string[];
 	targetTitle?: string;
 	minMatchThreshold?: number;
+	hasSavedCvPdf?: boolean;
+	savedCvFilename?: string | null;
 	structuredCv?: StructuredCv;
 }
 
 export interface StructuredCv {
+	basics?: {
+		fullName?: string;
+		headline?: string;
+		email?: string;
+		phone?: string;
+		location?: string;
+		summary?: string;
+		links?: {
+			linkedin?: string;
+			github?: string;
+			portfolio?: string;
+		};
+	};
 	personalInfo?: {
 		name?: string;
 		email?: string;

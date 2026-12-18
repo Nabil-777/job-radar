@@ -83,6 +83,24 @@
 	let isSavingPassword = $state<boolean>(false);
 	let isRevokingAll = $state<boolean>(false);
 
+	const hasKeyChanges = $derived.by(() => {
+		if (geminiApiKey.trim() || groqApiKey.trim() || openaiApiKey.trim() || customApiKey.trim()) {
+			return true;
+		}
+		if (!apiKeyStatus) return false;
+		return (
+			geminiModel.trim() !== (apiKeyStatus.providers.gemini.model || '').trim() ||
+			groqModel.trim() !== (apiKeyStatus.providers.groq.model || '').trim() ||
+			openaiModel.trim() !== (apiKeyStatus.providers.openai.model || '').trim() ||
+			customBaseUrl.trim() !== (apiKeyStatus.providers.custom.baseUrl || '').trim() ||
+			customModel.trim() !== (apiKeyStatus.providers.custom.model || '').trim()
+		);
+	});
+
+	const canSubmitPassword = $derived(
+		Boolean(currentPassword.trim() && newPassword.length >= 8 && newPassword === confirmPassword)
+	);
+
 	async function loadAccountData() {
 		isLoadingSessions = true;
 		isLoadingKeys = true;
@@ -637,10 +655,16 @@
 
 					<button
 						type="submit"
-						disabled={isSavingKeys}
-						class="w-full h-9 rounded-full bg-brand-500 hover:bg-brand-600 text-white font-medium text-xs transition-colors cursor-pointer disabled:opacity-50"
+						disabled={isSavingKeys || !hasKeyChanges}
+						class="w-full h-9 rounded-full bg-brand-500 hover:bg-brand-600 text-white font-medium text-xs transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
 					>
-						{isSavingKeys ? 'Encrypting & Saving...' : 'Save My API Keys (AES-256 Encrypted)'}
+						{#if isSavingKeys}
+							Encrypting &amp; Saving...
+						{:else if !hasKeyChanges}
+							{apiKeyStatus?.hasActiveAiProvider ? 'API Keys Saved ✓' : 'Enter an API Key Above to Save'}
+						{:else}
+							Save My API Keys (AES-256 Encrypted)
+						{/if}
 					</button>
 				</form>
 			{/if}
@@ -842,8 +866,8 @@
 
 				<button
 					type="submit"
-					disabled={isSavingPassword}
-					class="w-full h-9 rounded-full bg-brand-500 hover:bg-brand-400 text-[#0B0B0C] font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50"
+					disabled={isSavingPassword || !canSubmitPassword}
+					class="w-full h-9 rounded-full bg-brand-500 hover:bg-brand-400 text-[#0B0B0C] font-semibold text-xs transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
 				>
 					{isSavingPassword ? 'Updating...' : 'Update Password & Revoke Other Devices'}
 				</button>

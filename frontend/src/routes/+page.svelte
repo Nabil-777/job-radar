@@ -49,6 +49,7 @@
 		Shield,
 		ShieldCheck,
 		Key,
+		Mail,
 		Lock,
 		Search,
 		RefreshCw,
@@ -508,6 +509,12 @@
 	let activeBoardsCount = $state<number>(23);
 
 	const hasCvProfile = $derived(Boolean(currentUser && userSkills.length > 0));
+	const activeProfileTitle = $derived(
+		(profile?.structuredCv?.basics?.headline || profile?.title || profile?.targetTitle || '').trim()
+	);
+	const tabHasInlineSearch = $derived(
+		currentTab === 'radar' || currentTab === 'morocco' || currentTab === 'remote-ma' || currentTab === 'vibe-coders'
+	);
 
 	const avgMatchScore = $derived(
 		hasCvProfile && jobs.length > 0
@@ -619,8 +626,14 @@
 		const onKeyDown = (e: KeyboardEvent) => {
 			if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
 				e.preventDefault();
-				cmdSearchInput?.focus();
-				cmdSearchInput?.select();
+				if (cmdSearchInput) {
+					cmdSearchInput.focus();
+					cmdSearchInput.select();
+				} else {
+					const pageSearch = document.querySelector<HTMLInputElement>('main input[type="search"], main input[type="text"]');
+					pageSearch?.focus();
+					pageSearch?.select();
+				}
 			}
 		};
 		window.addEventListener('keydown', onKeyDown);
@@ -805,8 +818,8 @@
 									<span class="rounded-full bg-tertiary-container px-2 py-0.5 text-[11px] font-medium text-on-tertiary-container shrink-0">Admin</span>
 								{/if}
 							</div>
-							<div class="text-xs text-on-surface-variant truncate">
-								{profile?.targetTitle || 'Full-Stack · MA'}
+							<div class="text-xs text-on-surface-variant truncate" title={activeProfileTitle || 'Upload CV to detect role'}>
+								{activeProfileTitle || 'Upload CV to set role'}
 							</div>
 						</div>
 					</button>
@@ -821,21 +834,21 @@
 									? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/15'
 									: 'bg-amber-500/10 border-amber-500/30 text-amber-300 hover:bg-amber-500/20'
 							}`}
-							title="Configure BYOK AI API Keys"
+							title={apiKeyStatus?.hasActiveAiProvider ? 'AI API keys configured' : 'Add your own AI API key'}
 							aria-label="API Keys"
 						>
 							<Key class="h-3 w-3 shrink-0" />
-							<span>Keys</span>
+							<span>{apiKeyStatus?.hasActiveAiProvider ? 'Keys ✓' : 'Add Key'}</span>
 						</button>
 						<button
 							type="button"
-							onclick={() => openAccountModal('security')}
+							onclick={() => openAccountModal('gmail')}
 							class="state-layer h-9 rounded-full border border-border bg-surface-2 hover:bg-surface-3 text-text-2 hover:text-text-1 text-xs font-medium inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
-							title="Security & Active Sessions"
-							aria-label="Security & Sessions"
+							title="Connect Google Mail & default CV"
+							aria-label="Gmail Settings"
 						>
-							<Shield class="h-3 w-3 shrink-0" />
-							<span>Auth</span>
+							<Mail class="h-3 w-3 shrink-0" />
+							<span>Gmail</span>
 						</button>
 						<button
 							type="button"
@@ -885,41 +898,43 @@
 
 	<!-- RIGHT COLUMN: TOP COMMAND BAR + MAIN WORKSPACE -->
 	<div class="flex-1 min-w-0 flex flex-col">
-		<!-- M3 top app bar -->
-		<header class="sticky top-0 z-30 bg-surface/95 backdrop-blur-md">
-			<div class="h-16 px-2 sm:px-6 flex items-center justify-between gap-2">
-				<div class="flex items-center gap-2 min-w-0 pl-2 lg:pl-0">
+		<!-- M3 top app bar (clean, zero duplicate title/search) -->
+		<header class="sticky top-0 z-30 bg-surface/95 backdrop-blur-md border-b border-outline-variant/40">
+			<div class="h-14 sm:h-16 px-3 sm:px-6 flex items-center justify-between gap-3">
+				<div class="flex items-center gap-2.5 min-w-0">
 					<button type="button" onclick={() => switchTab('radar')} aria-label="Go to Radar Feed" class="lg:hidden cursor-pointer shrink-0">
-						<BrandLogo variant="mark" size={32} />
+						<BrandLogo variant="mark" size={30} />
 					</button>
-					<h2 class="text-lg sm:text-[22px] font-normal text-on-surface truncate">
-						<span class="sm:hidden">{mobileBreadcrumb}</span>
+					<span class="text-sm font-medium text-on-surface-variant truncate">
+						<span class="sm:hidden text-base font-medium text-on-surface">{mobileBreadcrumb}</span>
 						<span class="hidden sm:inline">{activeBreadcrumb}</span>
-					</h2>
-					<span class="hidden md:inline-flex items-center gap-1.5 rounded-[16px] bg-success-container px-2.5 h-7 text-xs font-medium text-on-success-container shrink-0 whitespace-nowrap">
+					</span>
+					<span class="hidden md:inline-flex items-center gap-1.5 rounded-full bg-success-container/80 px-2.5 h-6 text-[11px] font-medium text-on-success-container shrink-0 whitespace-nowrap">
 						<span class="h-1.5 w-1.5 rounded-full bg-current animate-pulse"></span>
 						{activeStatusPill}
 					</span>
 				</div>
 
-				<!-- Global search (Ctrl+K) -->
-				<div class="hidden xl:flex items-center flex-1 max-w-[380px] mx-2">
-					<div class="relative w-full">
-						<Search class="absolute left-4 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-on-surface-variant pointer-events-none" />
-						<input
-							bind:this={cmdSearchInput}
-							type="text"
-							aria-label="Global quick search"
-							value={globalSearchValue}
-							oninput={(e) => handleGlobalSearchInput((e.target as HTMLInputElement).value)}
-							placeholder={globalSearchPlaceholder}
-							class="w-full h-11 rounded-full bg-surface-container-high pl-11 pr-16 text-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary"
-						/>
-						<kbd class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-[12px] bg-surface-container-highest px-1.5 py-0.5 text-[11px] font-medium text-on-surface-variant">
-							Ctrl K
-						</kbd>
+				<!-- Global search (shown only on tabs without an inline search bar) -->
+				{#if !tabHasInlineSearch}
+					<div class="hidden xl:flex items-center flex-1 max-w-[340px] mx-2">
+						<div class="relative w-full">
+							<Search class="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-on-surface-variant pointer-events-none" />
+							<input
+								bind:this={cmdSearchInput}
+								type="text"
+								aria-label="Global quick search"
+								value={globalSearchValue}
+								oninput={(e) => handleGlobalSearchInput((e.target as HTMLInputElement).value)}
+								placeholder={globalSearchPlaceholder}
+								class="w-full h-9 rounded-full bg-surface-container-high pl-10 pr-14 text-xs text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary"
+							/>
+							<kbd class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full bg-surface-container-highest px-1.5 py-0.5 text-[10px] font-medium text-on-surface-variant">
+								Ctrl K
+							</kbd>
+						</div>
 					</div>
-				</div>
+				{/if}
 
 				<div class="flex items-center gap-1 sm:gap-2 shrink-0">
 					<ThemeToggle />
@@ -1469,7 +1484,7 @@
 					<div class="rounded-[16px] bg-surface-container px-4 py-3.5 space-y-1">
 						<span class="text-xs text-text-3 block">Candidate</span>
 						<div class="text-base font-medium text-on-surface truncate">{currentUser?.fullName || profile?.fullName || 'Guest Profile'}</div>
-						<div class="text-[11px] text-text-2 truncate">{profile?.targetTitle || 'Full-Stack & AI Engineer'}</div>
+						<div class="text-[11px] text-text-2 truncate" title={activeProfileTitle}>{activeProfileTitle || 'Upload CV to extract your title'}</div>
 					</div>
 					<div class="rounded-[16px] bg-surface-container px-4 py-3.5 space-y-1">
 						<span class="text-xs text-text-3 block">Indexed Skills</span>

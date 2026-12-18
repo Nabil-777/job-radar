@@ -392,9 +392,12 @@
 
 	function copyPitch() {
 		if (!pitchContent) return;
-		navigator.clipboard.writeText(pitchContent);
+		const cleanText = activePitchTab === 'email'
+			? pitchContent.replace(/^(?:Objet|Subject)\s*:\s*.+\r?\n*/im, '').trim()
+			: pitchContent.trim();
+		navigator.clipboard.writeText(cleanText || pitchContent);
 		isCopied = true;
-		toast.success('Copied to clipboard');
+		toast.success(activePitchTab === 'email' ? 'Email body copied!' : 'Copied to clipboard!');
 		setTimeout(() => (isCopied = false), 2000);
 	}
 
@@ -1120,25 +1123,11 @@
 							type="button"
 							onclick={() => loadPitch(activePitchTab, pitchLang, true)}
 							disabled={isGeneratingPitch}
-							class="h-7 px-2 rounded-full border border-border bg-surface-2 hover:bg-surface-3 text-text-2 text-xs inline-flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+							class="h-7 px-2.5 rounded-full border border-border bg-surface-2 hover:bg-surface-3 text-text-2 text-xs inline-flex items-center gap-1 disabled:opacity-50 cursor-pointer"
 							title="Rewrite fresh variation using deep-scraped tech stack"
 						>
 							<RefreshCw class="h-3 w-3 {isGeneratingPitch ? 'animate-spin' : ''}" />
-						</button>
-
-						<button
-							type="button"
-							onclick={copyPitch}
-							disabled={!pitchContent || isGeneratingPitch}
-							class="h-7 px-2.5 rounded-full border border-border bg-surface-2 hover:bg-surface-3 text-text-2 text-xs inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
-						>
-							{#if isCopied}
-								<Check class="h-3 w-3 text-emerald-400" />
-								<span class="text-emerald-400">Copied</span>
-							{:else}
-								<Copy class="h-3 w-3" />
-								<span>Copy</span>
-							{/if}
+							<span class="hidden sm:inline">Rewrite</span>
 						</button>
 					</div>
 				</div>
@@ -1496,49 +1485,89 @@
 
 						<div class="flex items-center gap-1 flex-wrap">
 							{#each quickNoteChips as chip}
+								{@const alreadyAdded = customPitchNote.toLowerCase().includes(chip.toLowerCase())}
 								<button
 									type="button"
 									onclick={() => applyQuickChip(chip)}
-									disabled={isGeneratingPitch}
-									class="px-2 py-0.5 rounded-full border border-border bg-surface-1 hover:border-brand-500/40 hover:text-brand-300 text-[11px] text-text-3 transition-colors cursor-pointer disabled:opacity-50"
+									disabled={isGeneratingPitch || alreadyAdded}
+									class={`px-2 py-0.5 rounded-full border text-[11px] transition-colors ${
+										alreadyAdded
+											? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-300 cursor-default opacity-80'
+											: 'border-border bg-surface-1 hover:border-brand-500/40 hover:text-brand-300 text-text-3 cursor-pointer disabled:opacity-50'
+									}`}
 								>
-									+ {chip}
+									{alreadyAdded ? '✓' : '+'} {chip}
 								</button>
 							{/each}
 						</div>
 					</div>
 				{/if}
 
-				<!-- Cold Email Quality & Subject Preview Bar -->
-				{#if isAuthenticated && activePitchTab === 'email' && pitchContent && !isGeneratingPitch}
-					<div class="flex items-center justify-between gap-2 rounded-[12px] bg-surface-container-high px-2.5 py-1.5 text-[11px] flex-wrap">
+				<!-- Cold Email Subject Bar (clearly labeled Copy Subject) -->
+				{#if isAuthenticated && activePitchTab === 'email' && liveEmailSubject && pitchContent && !isGeneratingPitch}
+					<div class="flex items-center justify-between gap-2 rounded-[12px] bg-surface-container-high px-3 py-2 text-[11px] flex-wrap">
 						<div class="flex items-center gap-2 min-w-0 flex-1">
-							{#if liveEmailSubject}
-								<span class="text-text-3 shrink-0">Subj:</span>
-								<span class="text-text-1 font-medium truncate" title={liveEmailSubject}>{liveEmailSubject}</span>
-								<button
-									type="button"
-									onclick={copyEmailSubject}
-									class="px-1.5 py-0.5 rounded border border-border bg-surface-1 hover:bg-surface-2 text-[11px] text-text-2 shrink-0 cursor-pointer"
-								>
-									{copiedSubject ? '✓' : 'Copy'}
-								</button>
-							{/if}
+							<span class="text-text-3 font-medium shrink-0">Subject:</span>
+							<span class="text-text-1 font-medium truncate" title={liveEmailSubject}>{liveEmailSubject}</span>
 						</div>
-						<span
-							class={`text-[11px] shrink-0 px-1.5 py-0.5 rounded ${
-								liveEmailWordCount >= 75 && liveEmailWordCount <= 170
-									? 'bg-emerald-500/12 text-emerald-300'
-									: 'bg-amber-500/12 text-amber-300'
-							}`}
+						<button
+							type="button"
+							onclick={copyEmailSubject}
+							class="h-6 px-2.5 rounded-full border border-border bg-surface-1 hover:bg-surface-2 text-[11px] text-text-2 inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
 						>
-							{liveEmailWordCount} words · ~{liveEmailReadSec}s read
-						</span>
+							{#if copiedSubject}
+								<Check class="h-3 w-3 text-emerald-400" />
+								<span class="text-emerald-400">Subject Copied</span>
+							{:else}
+								<Copy class="h-3 w-3" />
+								<span>Copy Subject</span>
+							{/if}
+						</button>
 					</div>
 				{/if}
 
-				<!-- Pitch Content Box (Editable or Freemium Unlock) -->
-				<div class="relative min-h-[210px] rounded-[12px] bg-surface-container-high p-2">
+				<!-- Pitch Content Box (with dedicated Copy header directly above the email body) -->
+				<div class="relative min-h-[210px] rounded-[12px] bg-surface-container-high overflow-hidden">
+					{#if isAuthenticated && pitchContent && !isGeneratingPitch}
+						<div class="flex items-center justify-between gap-2 px-3 py-2 border-b border-outline-variant/40 bg-surface-container">
+							<div class="flex items-center gap-2 min-w-0">
+								<span class="text-[11px] font-semibold text-on-surface">
+									{activePitchTab === 'email'
+										? 'Email Body'
+										: activePitchTab === 'cover-letter-fr'
+										? 'Lettre de Motivation'
+										: activePitchTab === 'cover-letter-en'
+										? 'Cover Letter'
+										: 'LinkedIn Message'}
+								</span>
+								{#if activePitchTab === 'email'}
+									<span
+										class={`text-[11px] px-1.5 py-0.5 rounded-full ${
+											liveEmailWordCount >= 75 && liveEmailWordCount <= 170
+												? 'bg-emerald-500/12 text-emerald-300'
+												: 'bg-amber-500/12 text-amber-300'
+										}`}
+									>
+										{liveEmailWordCount} words · ~{liveEmailReadSec}s read
+									</span>
+								{/if}
+							</div>
+							<button
+								type="button"
+								onclick={copyPitch}
+								class="h-7 px-3 rounded-full border border-border bg-surface-1 hover:bg-surface-2 text-on-surface text-[11px] font-medium inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+							>
+								{#if isCopied}
+									<Check class="h-3 w-3 text-emerald-400" />
+									<span class="text-emerald-400">Copied</span>
+								{:else}
+									<Copy class="h-3 w-3" />
+									<span>{activePitchTab === 'email' ? 'Copy Body' : activePitchTab === 'linkedin' ? 'Copy DM' : 'Copy Letter'}</span>
+								{/if}
+							</button>
+						</div>
+					{/if}
+					<div class="p-2">
 					{#if !isAuthenticated}
 						<div class="flex flex-col items-center justify-center py-8 px-4 text-center space-y-3">
 							<div class="h-9 w-9 rounded-[16px] bg-brand-500/10 border border-brand-500/25 flex items-center justify-center text-brand-400">
@@ -1582,6 +1611,7 @@
 					{:else}
 						<div class="py-12 text-center text-text-3 text-xs">No pitch generated.</div>
 					{/if}
+					</div>
 				</div>
 			</div>
 
